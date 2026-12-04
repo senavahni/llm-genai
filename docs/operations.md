@@ -13,6 +13,11 @@ scripts\stop-all.bat [--keep-db]
 Status cepat: `curl http://127.0.0.1:8000/health/ready` (dari localhost menampilkan detail
 provider, runtime, device, RAM sistem). Status runtime rinci: `GET /admin/runtime/status`.
 
+Untuk profil `remote-embed-gpu`, gunakan `scripts\start-all.bat` agar runtime ikut berjalan.
+Jika `embed-local` degraded, cek `/health/ready`, status runtime, log runtime dan whitelist
+`RUNTIME_ALLOWED_MODELS`. Periksa ketersediaan GPU serta artefak melalui panduan hardware.
+[Profil operasional](model-catalog.md#profil-operasional) · [Hardware](hardware.md)
+
 ## Log
 
 Semua log JSON satu baris per event di `logs\` (daftar file: `docs\deployment.md` → Log). Setiap

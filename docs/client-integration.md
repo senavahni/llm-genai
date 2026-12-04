@@ -10,16 +10,11 @@ bisa mengganti *base URL* OpenAI bisa langsung dipakai.
 | API key | `lgw_...` dari admin (satu key per project/agent; lihat `docs/admin-api.http`) |
 | Model | nama **route** (disarankan) atau alias model, lihat tabel di bawah dan `GET /v1/models` |
 
-Semua contoh di bawah ada sebagai file yang bisa dijalankan di [`examples/`](../examples/) dan
-sudah dieksekusi terhadap gateway yang berjalan (lihat "Hasil eksekusi" di akhir).
+Contoh siap pakai ada di [examples/](../examples/). Cek `GET /v1/models` dengan key klien untuk melihat route yang tersedia.
 
 ## Memilih model (route)
 
-> **Profil aktif saat ini: `remote-only`** (semua model lokal nonaktif). Route `fast`, `smart`,
-> `code`, `vision` hanya berisi kandidat remote; `local`, `autocomplete`, `image` dimatikan
-> (tidak muncul di `/v1/models`). Tabel di bawah adalah profil `full`; isi route per profil ada
-> di `docs/model-catalog.md` → Profil operasional. Selalu cek `GET /v1/models` untuk route yang
-> tersedia bagi key Anda.
+Katalog mencatat profil `remote-embed-gpu`, dengan inferensi remote dan route embedding GPU `embed-local`. Tabel berikut menggambarkan kandidat profil `full`. Lihat [profil operasional](model-catalog.md#profil-operasional) untuk ketersediaan setiap profil.
 
 | Route | Isi (urutan fallback) | Pakai untuk |
 |---|---|---|
@@ -30,7 +25,8 @@ sudah dieksekusi terhadap gateway yang berjalan (lihat "Hasil eksekusi" di akhir
 | `autocomplete` | Qwen2.5-Coder-1.5B (NPU, pinned) | FIM / tab-autocomplete |
 | `vision` | Qwen2-VL-2B lokal → GPT light | gambar → teks |
 | `image` | Stable Diffusion v1.5 (NPU, pinned) | text→image, image→image |
-| `embed-default` | OpenAI text-embedding-3-small | embeddings (tidak ada embedding lokal) |
+| `embed-default` | OpenAI text-embedding-3-small | embedding remote (1536 dim) |
+| `embed-local` | Qwen3-Embedding-0.6B | embedding lokal GPU (1024 dim) |
 
 Provider remote yang key-nya tidak diisi di `.env` dilewati otomatis. Model lokal 7B berbagi satu
 iGPU: berpindah antar `qwen2.5-7b` ↔ `qwen2.5-coder-7b` memicu swap (±3–5 s). Dalam satu alur agent
@@ -243,6 +239,23 @@ Status HTTP persis per `code` ada di `app/utils/errors.py`; klien sebaiknya berc
 Header `X-RateLimit-Remaining-Requests` / `-Tokens` menunjukkan sisa jatah. Untuk penelusuran,
 berikan nilai `X-Request-ID` ke admin: `GET /admin/requests/{id}` menampilkan detail attempt,
 fallback, device, dan latensi.
+
+## Embedding lokal dan tag request
+
+```python
+result = client.embeddings.create(
+    model="embed-local",
+    input=["contoh kueri"],
+    extra_body={"provider_options": {"input_type": "query"}},
+    extra_headers={"X-Priority": "interactive", "X-Request-Tags": "job=demo,stage=search"},
+)
+```
+
+Pakai `input_type="document"` untuk dokumen dan `X-Priority: bulk` untuk pekerjaan batch. Model
+lokal ini menerima hingga 2048 token per input pada konfigurasi katalog saat ini. Input lebih
+panjang menghasilkan `400 input_too_long`. Untuk mengizinkan pemotongan, kirim
+`provider_options.truncate=true`. Pilih `dimensions` sesuai dukungan model dan pakai dimensi yang
+sama saat membangun indeks dan mencari. Tag request menerima maksimal lima pasangan kunci/nilai.
 
 ## Hasil eksekusi
 

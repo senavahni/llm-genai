@@ -1,9 +1,9 @@
 # Task v1.0.0 — LLM Gateway (Embedding Lokal OpenVINO GPU & Dukungan Market Intelligence)
 
-> Draf brainstorming rev. 2 · 9 November 2026.
+> Rancangan awal rev. 2 · 9 November 2026. Status dan rencana aktif ada di [TASKS](../TASKS.md). Referensi lintas repo di bawah adalah konteks rancangan awal.
 > Hub lintas repo (keputusan V1-K1…K21, alur F1–F5, biaya, kriteria rilis): `mcp/documentation/v1.0.0/README.md`.
 > Task MCP: `mcp/documentation/v1.0.0/TASKS.md` · Task Dashboard: `marketingdashboardjtp/Documentation/v1.0.0/V1_TASKS.md`.
-> DoD mengikuti `llm_gateway_docs_v2/tasks/README.md` **tanpa pengecualian** — termasuk butir 5: model lokal tidak berjalan di CPU.
+> DoD mengikuti [arsip task PRD v2](../archive/prd-v2/tasks/README.md) **tanpa pengecualian** — termasuk butir 5: model lokal tidak berjalan di CPU.
 
 ## Ringkasan
 

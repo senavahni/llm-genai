@@ -1,7 +1,6 @@
-# To-Do (diperbarui 30 Oktober 2026)
+# Catatan pekerjaan operasional
 
-TASK-01 s/d TASK-23 dikerjakan (rilis 0.1.0, lihat `CHANGELOG.md`). Profil aktif: **remote-only**
-(semua model lokal nonaktif sementara; `scripts\start-all.bat --no-runtime`).
+Daftar prioritas dan status rilis ada di [TASKS](TASKS.md). Lihat [katalog](model-catalog.md#profil-operasional) untuk profil aktif yang tercatat.
 
 ## Perlu tindakan pemilik proyek
 

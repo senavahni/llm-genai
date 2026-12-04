@@ -50,3 +50,8 @@ backups/
 
 # sertifikat & private key TLS Traefik (TASK-22)
 deploy/traefik/certs/
+# Codex local configuration
+.codex/
+
+# Graphify generated data (jika ada)
+.graphify/

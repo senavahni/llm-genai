@@ -15,11 +15,11 @@ Gateway API LLM **kompatibel OpenAI** untuk banyak project/agent di satu mesin W
 
 Tanpa hak admin, tanpa Docker: conda env + PostgreSQL portable (+ Traefik portable opsional).
 
-> **Status (30 Okt 2026): profil `remote-only`.** Semua model lokal dinonaktifkan sementara agar
-> mesin ringan (file & cache tetap ada); jalankan dengan `scripts\start-all.bat --no-runtime`.
-> Aktifkan kembali dengan `manage.py apply-profile ram16` / `full` (lihat
-> [docs/model-catalog.md](docs/model-catalog.md#profil-operasional)).
-Spesifikasi: [PRD](llm_gateway_docs_v2/docs/PRD.md) · task: [llm_gateway_docs_v2/tasks/](llm_gateway_docs_v2/tasks/).
+> Profil yang tercatat sejak 9 November 2026 adalah `remote-embed-gpu`, dengan runtime
+> untuk embedding lokal. Untuk konfigurasi `remote-only`, gunakan
+> `scripts\start-all.bat --no-runtime`. Lihat [profil operasional](docs/model-catalog.md#profil-operasional).
+
+[Pusat dokumentasi](docs/README.md) · [PRD](docs/PRD.md) · [SRS](docs/SRS.md) · [MVC](docs/MVC.md) · [TASKS](docs/TASKS.md) · [ADR](docs/adr/README.md)
 
 ```
 Client ──► [Traefik :8080, opsional] ──► gateway :8000 ──┬─► OpenAI / Anthropic / Gemini
