@@ -179,6 +179,18 @@ class UnifiedEmbeddingResponse(_Model):
     runtime_meta: RuntimeMeta | None = None
 
 
+class RerankResult(_Model):
+    index: int  # posisi dokumen di request
+    relevance_score: float
+
+
+class UnifiedRerankResponse(_Model):
+    results: list[RerankResult]  # terurut skor menurun
+    usage: Usage = Field(default_factory=Usage)
+    upstream_model: str
+    runtime_meta: RuntimeMeta | None = None
+
+
 class UnifiedImage(_Model):
     png_bytes: bytes
     sha256: str
@@ -193,6 +205,24 @@ class UnifiedImageResponse(_Model):
     images: list[UnifiedImage]
     upstream_model: str | None = None
     runtime_meta: RuntimeMeta | None = None
+
+
+# ---------------------------------------------------------------- discovery
+class DiscoveredModel(_Model):
+    """Satu entri daftar model provider (MIG-02). Kapabilitas yang tidak dilaporkan provider
+    dibiarkan False/None; pemanggil dapat mengubahnya lewat PATCH setelah impor."""
+
+    id: str  # = upstream_name
+    model_type: Literal["chat", "embedding", "rerank", "image"] | None = None  # None = lewati
+    display_name: str | None = None
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    supports_tools: bool = False
+    supports_vision: bool = False
+    supports_json_mode: bool = False
+    input_cost_per_mtok: float | None = None
+    output_cost_per_mtok: float | None = None
+    reported_capabilities: bool = False  # True = provider melaporkan tools/modalitas
 
 
 # ------------------------------------------------------------------ health

@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings, valid_provider_key_env
 from app.models import Model, ModelRoute, ModelRouteTarget, Provider
+from app.schemas.adapter_options import validate_model_options
 from app.schemas.admin import (
     ModelCreate,
     ModelOut,
@@ -22,6 +23,7 @@ from app.schemas.admin import (
     RouteUpdate,
     snapshot,
 )
+from app.schemas.catalog import derive_tasks
 from app.services import audit_service
 from app.services.audit_service import Actor
 from app.services.pricing import model_pricing, route_pricing
@@ -38,8 +40,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # ------------------------------------------------------------------- helpers
 def model_out(model: Model, provider_code: str) -> dict[str, Any]:
-    data = {c: getattr(model, c) for c in ModelOut.model_fields if c != "provider_code"}
-    return ModelOut.model_validate({**data, "provider_code": provider_code}).model_dump(mode="json")
+    computed = ("provider_code", "tasks")
+    data = {c: getattr(model, c) for c in ModelOut.model_fields if c not in computed}
+    tasks = derive_tasks(
+        model.model_type,
+        tools=model.supports_tools,
+        vision=model.supports_vision,
+        json_mode=model.supports_json_mode,
+        fim=model.supports_fim,
+        config=model.config,
+    )
+    return ModelOut.model_validate(
+        {**data, "provider_code": provider_code, "tasks": list(tasks)}
+    ).model_dump(mode="json")
 
 
 def route_out(route: ModelRoute) -> dict[str, Any]:
@@ -186,6 +199,11 @@ def _validate_remote_provider(api_key_env: str | None, config: dict[str, Any]) -
             f"header kredensial {secret} tidak boleh disimpan; gunakan api_key_env",
             param="config.headers",
         )
+    rerank_path = config.get("rerank_path")
+    if rerank_path is not None and not (isinstance(rerank_path, str) and rerank_path[:1] == "/"):
+        raise Unprocessable(
+            "config.rerank_path harus path diawali '/' (mis. /rerank)", param="config.rerank_path"
+        )
 
 
 async def create_provider(
@@ -294,6 +312,7 @@ async def list_models(session: AsyncSession) -> list[dict[str, Any]]:
 async def create_model(
     session: AsyncSession, actor: Actor, body: ModelCreate, registry: "ProviderRegistry | None"
 ) -> dict[str, Any]:
+    validate_model_options(body.config or {})
     provider = (
         await session.execute(select(Provider).where(Provider.code == body.provider))
     ).scalar_one_or_none()
@@ -329,6 +348,8 @@ async def update_model(
     codes = await _provider_codes(session)
     before = model_out(model, codes[model.provider_id])
     changes = body.model_dump(exclude_unset=True)
+    if changes.get("config") is not None:
+        validate_model_options(changes["config"])
     for field, value in changes.items():
         setattr(model, field, value)
     await session.flush()

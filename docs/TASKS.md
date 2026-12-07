@@ -14,4 +14,9 @@
 | MIG-02 · Kontrak adapter | Rapikan registrasi provider secara bertahap. Uji satu adapter API baru dan satu jalur runtime lokal dari antarmuka klien yang sama. | Adapter baru dan lama lulus regresi untuk izin, alias, error, streaming dan usage yang relevan. |
 | MIG-03 · Migrasi konsumen | Pindahkan integrasi satu per satu ke konfigurasi kontrak publik, lakukan smoke masing-masing, lalu hapus wiring lama setelah masa kompatibilitas. | Kedua konsumen lolos uji masing-masing dan konfigurasi sebelumnya masih bisa dipulihkan selama transisi. |
 
+Progres di sisi gateway: [MIG_TASKS](migration/MIG_TASKS.md).
+- MIG-01 selesai di gateway: konsol generik dan smoke klien generik.
+- MIG-02 selesai: registrasi model lokal dan provider, rerank, serta opsi adapter.
+- MIG-03 sisi gateway selesai: [kontrak publik](migration/public-contract.md) dan [panduan konsumen](migration/consumer-guide.md). Migrasi tiap konsumen dikerjakan di repo masing-masing.
+
 Pada penutupan LGW-V1-07, verifikasi unit/integrasi, smoke GPU embedding dan secret scan, sinkronkan docs/config, lalu siapkan versi dan tag rilis. E2E MCP/Dashboard dicatat sebagai hasil kompatibilitas terpisah dalam target migrasi. Perubahan syarat rilis lintas repo mengikuti [ADR-019](adr/019-repo-boundaries.md).

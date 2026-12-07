@@ -138,9 +138,8 @@ class Settings(BaseSettings):
         """Ambil nilai secret berdasarkan nama env yang tersimpan di tabel providers."""
         if not env_name:
             return None
-        value = os.environ.get(env_name)
-        if value:
-            return value
+        if env_name in os.environ:  # env eksplisit (termasuk kosong) menang atas .env
+            return os.environ[env_name] or None
         field = getattr(self, env_name.lower(), None)
         if isinstance(field, SecretStr):
             return field.get_secret_value() or None

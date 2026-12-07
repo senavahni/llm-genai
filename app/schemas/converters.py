@@ -263,6 +263,7 @@ def _capabilities(models: list[ModelConfig]) -> dict[str, bool]:
         "image": any(m.model_type == "image" for m in models),
         "image_edit": any("image-to-image" in (m.config.get("tasks") or ()) for m in models),
         "embedding": any(m.model_type == "embedding" for m in models),
+        "rerank": any(m.model_type == "rerank" for m in models),
     }
 
 
@@ -273,6 +274,7 @@ def model_object(model: ModelConfig) -> dict[str, Any]:
         "created": 0,
         "owned_by": model.provider_code,
         "x_capabilities": _capabilities([model]),
+        "x_tasks": list(model.tasks),
         "x_tier": model.tier,
         "x_device": model.device,
         "x_type": model.model_type,
@@ -288,6 +290,7 @@ def route_object(route: RouteConfig, targets: list[ModelConfig]) -> dict[str, An
         "created": 0,
         "owned_by": "gateway-route",
         "x_capabilities": _capabilities(targets),
+        "x_tasks": sorted({task for m in targets for task in m.tasks}),
         "x_tier": targets[0].tier if targets else None,
         "x_device": devices[0] if len(devices) == 1 else devices,
         "x_targets": [m.alias for m in targets],

@@ -168,6 +168,30 @@ models:
                document: ""},
              cache_dir: local_models/ov_cache}
 
+  # Rerank lokal (MIG-02): Qwen3-Reranker-0.6B INT4 lewat TextRerankPipeline (template
+  # yes/no dari chat_template.jinja model). Nonaktif secara default; aktifkan lewat profil lalu
+  # panggil alias model langsung. Sengaja TANPA route seed: target route ke model lokal nonaktif
+  # dibersihkan `seed --update-local`; buat route lewat Admin API setelah model aktif.
+  # vram_mb = estimasi ukuran bobot (manage.py add-local); ukur dengan measure_models.py.
+  - alias: local/qwen3-reranker-0.6b
+    provider: openvino
+    upstream_name: qwen3-reranker-0.6b
+    model_type: rerank
+    tier: light
+    device: gpu
+    runtime_backend: openvino_rerank
+    hf_repo: Qwen/Qwen3-Reranker-0.6B
+    convert: true
+    artifact_path: local_models/openvino/Qwen3-Reranker-0.6B-int4
+    vram_mb: 900
+    artifact_sha256: 7f0ecd12d0e84517c2937daeaee20488e23c6c3dd835940fd9a8a4a1ee8a2cf6
+    is_pinned: false
+    is_enabled: false
+    license: apache-2.0
+    supports_streaming: false
+    context_window: 40960
+    config: {device: GPU, max_batch: 16, max_input_tokens: 2048, cache_dir: local_models/ov_cache}
+
   # ===================== Remote (contoh) =====================
   # Harga USD per 1 juta token (halaman pricing resmi, Nov 2026); cached = harga cache hit/read.
   - {alias: anthropic/claude-sonnet, provider: anthropic, upstream_name: claude-sonnet-5-5, model_type: chat, tier: heavy,

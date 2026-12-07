@@ -74,3 +74,29 @@ class EmbeddingRequest(OpenAIRequest):
     input: str | list[str] | list[int] | list[list[int]]
     dimensions: int | None = Field(default=None, ge=1)
     encoding_format: Literal["float", "base64"] = "float"
+
+
+MAX_RERANK_DOCUMENTS = 1000
+
+
+class RerankDocument(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class RerankRequest(OpenAIRequest):
+    """Format umum Cohere/Jina/vLLM: dokumen berupa teks atau objek {"text": ...}."""
+
+    query: str = Field(min_length=1)
+    documents: list[str | RerankDocument] = Field(min_length=1, max_length=MAX_RERANK_DOCUMENTS)
+    top_n: int | None = Field(default=None, ge=1)
+    return_documents: bool = False
+
+    @field_validator("documents")
+    @classmethod
+    def _non_empty(cls, v: list[str | RerankDocument]) -> list[str | RerankDocument]:
+        if any(isinstance(d, str) and not d for d in v):
+            raise ValueError("dokumen tidak boleh string kosong")
+        return v
+
+    def texts(self) -> list[str]:
+        return [d if isinstance(d, str) else d.text for d in self.documents]

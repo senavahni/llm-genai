@@ -54,6 +54,13 @@ def test_provider_secret(monkeypatch):
     assert s.provider_secret("DOES_NOT_EXIST") is None
 
 
+def test_provider_secret_explicit_empty_env_overrides_dotenv(monkeypatch):
+    # env yang di-set kosong = "tidak ada key", walau .env / Settings berisi nilai
+    s = load_settings(openai_api_key="sk-from-dotenv")
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    assert s.provider_secret("OPENAI_API_KEY") is None
+
+
 def test_cpu_fallback_in_prod_warns():
     assert load_settings(app_env="prod", allow_cpu_fallback=True).startup_warnings()
     assert not load_settings(app_env="dev", allow_cpu_fallback=True).startup_warnings()

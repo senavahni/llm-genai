@@ -49,6 +49,15 @@ async def test_console_rejects_foreign_host_header() -> None:
         assert (await c.get("/console")).status_code == 403
 
 
+async def test_models_page_asset_served_and_loaded_by_index() -> None:  # MIG-02
+    async with _client() as c:
+        page = await c.get("/console/models-page.js")
+        index = await c.get("/console")
+    assert page.status_code == 200 and "javascript" in page.headers["content-type"]
+    assert "/admin/local-models/register" in page.text
+    assert '<script src="/console/models-page.js"></script>' in index.text
+
+
 @pytest.mark.parametrize("name", ["index.html", ".env", "..%2F.env", "x.py"])
 async def test_console_serves_only_whitelisted_assets(name: str) -> None:
     async with _client() as c:

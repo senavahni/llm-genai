@@ -4,9 +4,8 @@
 (() => {
   const { h, api, toast, confirm, showSecret, form, priceLabel, help, badge, table, btn, action, when, genUrlSafe } = Kit;
   const root = document.getElementById('root');
-  const MCP_PROJECT = 'marketing-mcp';
   const SCOPES = ['chat', 'completions', 'embeddings', 'images', 'models:read', 'usage:read'];
-  const SCOPE_HELP = 'Biasanya cukup chat + embeddings + models:read. MCP memakai chat, embeddings, models:read, usage:read.';
+  const SCOPE_HELP = 'Biasanya cukup chat + embeddings + models:read. Scope embeddings juga mencakup /v1/rerank; usage:read untuk aplikasi yang menampilkan pemakaian.';
 
   const pageHead = (eyebrow, title, desc, actions) =>
     h('div', { class: 'page-head' }, h('div', {}, h('div', { class: 'eyebrow', text: eyebrow }), h('h1', { text: title }), desc ? h('p', { text: desc }) : null), actions ? h('div', { class: 'actions' }, actions) : null);
@@ -16,31 +15,33 @@
   // ============================================================== 01 Mulai
   async function startPage({ go }) {
     const [env, projects] = await Promise.all([api('GET', '/admin/env-status'), api('GET', '/admin/projects')]);
-    const mcp = projects.data.find((p) => p.slug === MCP_PROJECT);
-    const [keys, quotas] = mcp
-      ? await Promise.all([api('GET', `/admin/projects/${mcp.id}/keys`), api('GET', `/admin/projects/${mcp.id}/quotas`)])
-      : [{ data: [] }, { data: [] }];
+    const active = projects.data.filter((p) => p.status === 'active');
+    const perProject = await Promise.all(
+      active.map(async (p) => {
+        const [keys, quotas] = await Promise.all([api('GET', `/admin/projects/${p.id}/keys`), api('GET', `/admin/projects/${p.id}/quotas`)]);
+        return { project: p, keys: keys.data.filter((k) => k.status === 'active'), capped: quotas.data.some((q) => q.is_enabled && q.max_cost_usd !== null) };
+      }),
+    );
     const remote = env.providers.filter((p) => p.is_enabled && p.key_state !== 'not_needed');
     const providerOk = remote.some((p) => p.key_state === 'ok');
-    const activeKeys = keys.data.filter((k) => k.status === 'active');
-    const costQuota = quotas.data.some((q) => q.is_enabled && q.max_cost_usd !== null);
+    const withKeys = perProject.filter((x) => x.keys.length);
+    const uncapped = withKeys.filter((x) => !x.capped);
 
     return h(
       'div',
       { class: 'stack' },
-      pageHead('01 · Mulai di sini', 'Ringkasan kredensial Gateway', 'Gateway adalah satu-satunya tempat yang memegang API key OpenAI/Anthropic/Gemini. Aplikasi lain (MCP, Dashboard) hanya memegang key lgw_ buatan Gateway.'),
+      pageHead('01 · Mulai di sini', 'Ringkasan kredensial Gateway', 'Gateway adalah satu-satunya tempat yang memegang API key OpenAI/Anthropic/Gemini. Aplikasi klien hanya memegang key lgw_ buatan Gateway (API OpenAI-compatible).'),
       h(
         'section',
         { class: 'card' },
         h('div', { class: 'card-head' }, h('h2', { text: 'Alur key' })),
         Kit.flow(
           [
-            { label: 'Dashboard', sub: 'tidak pegang key LLM' },
-            { label: 'MCP', sub: 'key lgw_ per agent (terenkripsi)' },
+            { label: 'Aplikasi / agent', sub: 'key lgw_ per project' },
             { label: 'LLM Gateway', sub: 'konsol ini', here: true },
             { label: 'OpenAI / dll.', sub: 'key provider di .env' },
           ],
-          ['mcpk_ / MCP_SERVER_API_KEY', 'lgw_…', 'OPENAI_API_KEY'],
+          ['lgw_…', 'OPENAI_API_KEY'],
         ),
         h('p', { class: 'muted', text: 'Tiap panah = satu jenis kredensial. Kalau satu bocor, cukup cabut yang itu saja tanpa mengganggu yang lain.' }),
       ),
@@ -53,20 +54,21 @@
           action: providerOk ? null : btn('Lihat provider', () => go('providers'), 'ghost', { class: 'btn btn-ghost btn-sm' }),
         },
         {
-          done: !!mcp,
-          title: `Project "${MCP_PROJECT}" untuk agent MCP`,
-          detail: mcp ? 'Project ada. Semua key agent MCP berada di project ini sehingga biayanya terkumpul dan bisa dibatasi.' : 'Paling mudah: buka Konsol MCP → "Key LLM per agent" → Provision otomatis. Project & key dibuat sekaligus.',
+          done: active.length > 0,
+          title: 'Project untuk tiap aplikasi klien',
+          detail: active.length ? `${active.length} project aktif: ${active.map((p) => p.slug).join(', ')}.` : 'Buat satu project per aplikasi/tim agar biaya terkumpul dan bisa dibatasi.',
+          action: active.length ? null : btn('Buat project', () => go('projects'), 'ghost', { class: 'btn btn-ghost btn-sm' }),
         },
         {
-          done: activeKeys.length > 0,
-          title: 'Key aktif untuk agent MCP',
-          detail: activeKeys.length ? `${activeKeys.length} key aktif (${activeKeys.map((k) => k.name).join(', ')}).` : 'Belum ada key aktif di project MCP.',
+          done: withKeys.length > 0,
+          title: 'Key aktif untuk aplikasi klien',
+          detail: withKeys.length ? withKeys.map((x) => `${x.project.slug}: ${x.keys.length} key`).join(' · ') : 'Belum ada key aktif. Buat key di menu Project & Key lalu pasang di aplikasi.',
         },
         {
-          done: costQuota,
+          done: withKeys.length > 0 && uncapped.length === 0,
           title: 'Batas biaya (kuota USD) diset',
-          detail: costQuota ? 'Gateway menolak permintaan saat kuota habis — tagihan tidak bisa kebablasan.' : 'Disarankan: harian $5, bulanan $50. Atur di menu Project & Key.',
-          action: mcp && !costQuota ? btn('Atur kuota', () => go('projects'), 'ghost', { class: 'btn btn-ghost btn-sm' }) : null,
+          detail: uncapped.length ? `Belum ada kuota biaya: ${uncapped.map((x) => x.project.slug).join(', ')}. Disarankan: harian $5, bulanan $50.` : 'Gateway menolak permintaan saat kuota habis — tagihan tidak bisa kebablasan.',
+          action: uncapped.length ? btn('Atur kuota', () => go('projects'), 'ghost', { class: 'btn btn-ghost btn-sm' }) : null,
         },
       ]),
       help(
@@ -91,7 +93,7 @@
   async function projectsPage({ refresh }) {
     const projects = (await api('GET', '/admin/projects')).data;
     if (!projects.find((p) => p.id === selectedProject)) {
-      selectedProject = (projects.find((p) => p.slug === MCP_PROJECT) || projects.find((p) => p.status !== 'archived') || {}).id || null;
+      selectedProject = (projects.find((p) => p.status !== 'archived') || {}).id || null;
     }
     const list = table(
       [
@@ -101,7 +103,7 @@
         { label: 'Pemilik', render: (p) => p.owner || '—' },
       ],
       projects,
-      { empty: 'Belum ada project. Buat satu, atau jalankan provisioning dari Konsol MCP.' },
+      { empty: 'Belum ada project. Buat satu per aplikasi/tim.' },
     );
     const detail = selectedProject ? await projectDetail(selectedProject, refresh) : null;
     return h(
@@ -113,7 +115,7 @@
       help('Kapan rotasi, kapan cabut?', [
         'Rotasi: rutin (mis. 3–6 bulan) atau saat orang yang tahu key-nya keluar tim. Key baru langsung dipakai, key lama mati saat itu juga — siapkan tempat tujuan key baru dulu.',
         'Cabut: saat key bocor/tidak dipakai lagi. Aplikasi yang masih memakainya akan mendapat error 401.',
-        'Untuk key agent MCP, lebih aman rotasi dari Konsol MCP (Provision ulang) karena MCP otomatis menyimpan key baru terenkripsi.',
+        'Aplikasi yang punya provisioning key sendiri sebaiknya merotasi dari sisinya agar key baru langsung tersimpan di tempat tujuan.',
       ]),
     );
   }
@@ -191,7 +193,7 @@
   async function createProject(refresh) {
     const v = await form({
       title: 'Project baru',
-      intro: 'Satu project per aplikasi/tim. Untuk agent MCP tidak perlu dibuat manual — provisioning dari Konsol MCP membuat project "marketing-mcp".',
+      intro: 'Satu project per aplikasi/tim. Aplikasi dengan provisioning otomatis (memakai admin key) bisa membuat project-nya sendiri.',
       fields: [
         { name: 'slug', label: 'Slug', required: true, placeholder: 'mis. riset-tim-a', help: 'huruf kecil, angka, tanda minus; tidak bisa diubah.' },
         { name: 'name', label: 'Nama tampilan', required: true },
@@ -233,7 +235,7 @@
       rpm_limit: v.rpm,
       expires_at: v.expires ? new Date(`${v.expires}T23:59:59`).toISOString() : null,
     });
-    await showSecret({ title: `Key ${created.name}`, secret: created.key, note: 'Tempel ke aplikasi pemakai (mis. .env-nya). Untuk agent MCP: Konsol MCP → Key LLM per agent → Impor.' });
+    await showSecret({ title: `Key ${created.name}`, secret: created.key, note: 'Tempel ke aplikasi pemakai (mis. .env-nya) sebagai API key OpenAI-compatible dengan base URL Gateway /v1.' });
     refresh();
   }
 
@@ -605,8 +607,8 @@
           }),
           ' ',
           btn('GATEWAY_KEY_PEPPER baru', async () => {
-            const ok = await confirm({ title: 'Ganti GATEWAY_KEY_PEPPER?', message: 'Mengganti pepper membuat SEMUA key lgw_ yang ada (termasuk admin key Anda dan key agent MCP) tidak valid. Hanya untuk instalasi baru atau insiden keamanan besar.', confirmLabel: 'Saya paham, buat nilai', danger: true, typeToConfirm: 'GANTI PEPPER' });
-            if (ok) await showSecret({ title: 'GATEWAY_KEY_PEPPER baru', envLine: 'GATEWAY_KEY_PEPPER', secret: genUrlSafe(48), note: 'Setelah diganti: buat admin key baru (CLI), lalu provision ulang key agent dari Konsol MCP dengan opsi "buat ulang semua".' });
+            const ok = await confirm({ title: 'Ganti GATEWAY_KEY_PEPPER?', message: 'Mengganti pepper membuat SEMUA key lgw_ yang ada (termasuk admin key Anda dan key semua aplikasi klien) tidak valid. Hanya untuk instalasi baru atau insiden keamanan besar.', confirmLabel: 'Saya paham, buat nilai', danger: true, typeToConfirm: 'GANTI PEPPER' });
+            if (ok) await showSecret({ title: 'GATEWAY_KEY_PEPPER baru', envLine: 'GATEWAY_KEY_PEPPER', secret: genUrlSafe(48), note: 'Setelah diganti: buat admin key baru (CLI), lalu buat ulang key semua aplikasi klien (atau jalankan provisioning ulang di aplikasi yang mendukungnya).' });
           }, 'danger'),
         ),
       ),
@@ -814,6 +816,7 @@
         { id: 'start', label: 'Mulai di sini', hint: 'alur key & checklist', render: startPage },
         { id: 'projects', label: 'Project & Key', hint: 'buat, rotasi, cabut, kuota', render: projectsPage },
         { id: 'providers', label: 'Provider', hint: 'model, harga, auto per provider', render: providersPage },
+        { id: 'models', label: 'Tambah model', hint: 'lokal di disk, preset, impor', render: (ctx) => ModelsPage.render(ctx, pageHead) },
         { id: 'routes', label: 'Route', hint: 'kandidat fast, smart, …', render: routesPage },
         { id: 'env', label: 'File .env', hint: 'status variabel & secret baru', render: envPage },
         { id: 'usage', label: 'Usage', hint: 'token & biaya per project/provider', render: usagePage },

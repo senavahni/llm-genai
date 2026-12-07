@@ -61,7 +61,7 @@ def embedding_response(model: str, vectors: list[list[float]], plan: EmbedPlan) 
 
 
 class LocalBackend(ABC):
-    kind: ClassVar[str]  # openvino_llm | openvino_vlm | openvino_diffusion | openvino_embed
+    kind: ClassVar[str]  # openvino_llm | _vlm | _diffusion | _embed | _rerank
 
     def __init__(self, spec: LocalModelSpec) -> None:
         self.spec = spec
@@ -112,6 +112,10 @@ class LocalBackend(ABC):
     async def embed(self, req: dict[str, Any]) -> dict[str, Any]:
         """Respons format OpenAI `/v1/embeddings` (data[].embedding + usage)."""
         raise CapabilityNotSupported(f"{self.spec.alias} tidak mendukung embeddings")
+
+    async def rerank(self, req: dict[str, Any]) -> dict[str, Any]:
+        """`results[]` (index, relevance_score) terurut menurun + usage."""
+        raise CapabilityNotSupported(f"{self.spec.alias} tidak mendukung rerank")
 
     async def plan_embeddings(self, req: dict[str, Any]) -> EmbedPlan:
         raise CapabilityNotSupported(f"{self.spec.alias} tidak mendukung embeddings")

@@ -14,6 +14,7 @@ models:
   local/sd-1.5: {is_enabled: true, is_pinned: true}
   local/qwen2.5-coder-1.5b: {is_enabled: true, is_pinned: true}
   local/qwen2-vl-2b: {is_enabled: true, is_pinned: false}
+  local/qwen3-reranker-0.6b: {is_enabled: true, is_pinned: false}
 
 routes:
   - alias: fast

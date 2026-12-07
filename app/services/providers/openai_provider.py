@@ -11,8 +11,10 @@ import openai
 
 from app.schemas.catalog import ModelConfig
 from app.schemas.unified import (
+    DiscoveredModel,
     FunctionCall,
     ProviderHealth,
+    RerankResult,
     ToolCall,
     ToolCallDelta,
     UnifiedChatRequest,
@@ -21,9 +23,11 @@ from app.schemas.unified import (
     UnifiedCompletionRequest,
     UnifiedCompletionResponse,
     UnifiedEmbeddingResponse,
+    UnifiedRerankResponse,
     Usage,
 )
 from app.services.providers.base import BaseProvider, drop_none
+from app.services.providers.discovery import parse_openai_model
 from app.utils.errors import (
     GatewayError,
     UpstreamBadRequest,
@@ -34,6 +38,7 @@ from app.utils.errors import (
 
 # Opsi yang dibaca gateway sendiri, tidak diteruskan ke upstream.
 GATEWAY_ONLY_OPTIONS = frozenset({"include_reasoning"})
+OPENAI_BASE_URL = "https://api.openai.com/v1"
 
 
 def parse_usage(data: dict[str, Any] | None) -> Usage | None:
@@ -99,6 +104,7 @@ class OpenAIProvider(BaseProvider):
                 "user": req.user,
             }
         )
+        payload.update(model.config.get("extra_body") or {})  # default per model (MIG-02)
         payload.update(self._passthrough(req.provider_options))
         # field yang ditolak model tertentu (mis. gpt-5: temperature selain default) → dibuang
         for name in model.config.get("drop_params", ()):
@@ -120,6 +126,7 @@ class OpenAIProvider(BaseProvider):
                 "seed": req.seed,
             }
         )
+        payload.update(model.config.get("extra_body") or {})
         payload.update(self._passthrough(req.provider_options))
         return payload
 
@@ -364,6 +371,95 @@ class OpenAIProvider(BaseProvider):
             upstream_model=data.get("model") or model.upstream_name,
         )
 
+    # ---------------------------------------------------------------- rerank
+    # Format `POST {base}/rerank` {model, query, documents, top_n} → results[{index,
+    # relevance_score}] dipakai Jina, Cohere-compatible, vLLM, TEI, dan Local Runtime.
+    def api_base(self) -> str:
+        return (self.cfg.base_url or self.default_base_url or OPENAI_BASE_URL).rstrip("/")
+
+    def auth_headers(self) -> dict[str, str]:
+        key = self.api_key
+        return {"Authorization": f"Bearer {key}"} if key else {}
+
+    async def rerank(
+        self,
+        model: ModelConfig,
+        query: str,
+        documents: list[str],
+        top_n: int | None,
+        provider_options: dict[str, Any],
+    ) -> UnifiedRerankResponse:
+        body = drop_none(
+            {"model": model.upstream_name, "query": query, "documents": documents, "top_n": top_n}
+        )
+        body.update(self._passthrough(provider_options))
+        url = self.api_base() + str(self.cfg.config.get("rerank_path") or "/rerank")
+        headers = {**self.default_headers(), **self.auth_headers(), **self.request_headers()}
+        async with self.semaphore:
+            try:
+                resp = await self.http.post(
+                    url, json=body, headers=headers, timeout=self.client_timeout()
+                )
+            except httpx2.HTTPError as exc:
+                raise self.map_error(exc) from exc
+        data = _json_body(resp)
+        if resp.status_code >= 400:
+            raise self.map_http_error(resp.status_code, data, resp.headers.get("retry-after"))
+        return self.map_rerank_response(data, model)
+
+    def map_http_error(
+        self, status: int, data: dict[str, Any], retry_after: str | None
+    ) -> GatewayError:
+        """Error HTTP mentah (endpoint di luar SDK) → error gateway."""
+        name = self.cfg.code
+        err = data.get("error", data)
+        message = str(err.get("message") if isinstance(err, dict) else err or status)[:300]
+        if status == 429:
+            headers = {"Retry-After": retry_after} if retry_after else None
+            return UpstreamRateLimited(f"{name}: rate limited", headers=headers)
+        if status in (401, 403):
+            self.log.error("provider key invalid", provider=name, status=status)
+            return UpstreamError(f"{name}: autentikasi provider gagal")
+        if status == 404:
+            return UpstreamError(f"{name}: endpoint/model rerank tidak ditemukan ({message})")
+        if status >= 500:
+            return UpstreamError(f"{name}: upstream {status}")
+        return UpstreamBadRequest(f"{name}: {message}")
+
+    def map_rerank_response(
+        self, data: dict[str, Any], model: ModelConfig
+    ) -> UnifiedRerankResponse:
+        items = data.get("results") or data.get("data") or []
+        results = [
+            RerankResult(index=int(r["index"]), relevance_score=_score(r))
+            for r in items
+            if isinstance(r, dict) and "index" in r
+        ]
+        results.sort(key=lambda r: -r.relevance_score)
+        usage = data.get("usage") or {}
+        tokens = usage.get("prompt_tokens") or usage.get("total_tokens") or 0
+        return UnifiedRerankResponse(
+            results=results,
+            usage=Usage(prompt_tokens=int(tokens)),
+            upstream_model=data.get("model") or model.upstream_name,
+        )
+
+    # -------------------------------------------------------------- discovery
+    async def list_models(self) -> list[DiscoveredModel]:
+        headers = {**self.default_headers(), **self.auth_headers()}
+        try:
+            resp = await self.http.get(
+                self.api_base() + "/models", headers=headers, timeout=self.client_timeout()
+            )
+        except httpx2.HTTPError as exc:
+            raise self.map_error(exc) from exc
+        data = _json_body(resp)
+        if resp.status_code >= 400:
+            raise self.map_http_error(resp.status_code, data, resp.headers.get("retry-after"))
+        items = data.get("data") or data.get("models") or []
+        parsed = (parse_openai_model(i) for i in items if isinstance(i, dict))
+        return [m for m in parsed if m is not None]
+
     # ---------------------------------------------------------------- health
     async def health(self) -> ProviderHealth:
         start = time.perf_counter()
@@ -376,6 +472,23 @@ class OpenAIProvider(BaseProvider):
     async def shutdown(self) -> None:
         # http_client dimiliki registry; jangan ditutup di sini.
         self._client_cache = None
+
+
+def _score(item: dict[str, Any]) -> float:
+    """`relevance_score` (Cohere/Jina/vLLM) atau `score` (TEI); null → 0."""
+    for key in ("relevance_score", "score"):
+        value = item.get(key)
+        if value is not None:
+            return float(value)
+    return 0.0
+
+
+def _json_body(resp: httpx2.Response) -> dict[str, Any]:
+    try:
+        data = resp.json()
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _upstream_message(exc: Exception) -> str:

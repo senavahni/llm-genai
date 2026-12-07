@@ -11,6 +11,8 @@ import httpx2
 from app.core.config import Settings
 from app.schemas.catalog import ModelConfig, ProviderConfig
 from app.schemas.unified import (
+    DiscoveredModel,
+    RerankResult,
     RuntimeMeta,
     UnifiedChatRequest,
     UnifiedChatResponse,
@@ -21,6 +23,7 @@ from app.schemas.unified import (
     UnifiedImage,
     UnifiedImageRequest,
     UnifiedImageResponse,
+    UnifiedRerankResponse,
     Usage,
 )
 from app.services.providers.base import BaseProvider
@@ -53,6 +56,22 @@ class FakeProvider(BaseProvider):
         self.calls = 0
         self.requests: list[Any] = []
         self.closed = False
+        self.discovered = [  # hasil list_models (discovery MIG-02)
+            DiscoveredModel(id="fake-chat-pro", model_type="chat", supports_tools=True),
+            DiscoveredModel(
+                id="fake-chat-mini",
+                model_type="chat",
+                input_cost_per_mtok=0.1,
+                output_cost_per_mtok=0.4,
+            ),
+            DiscoveredModel(id="fake-embed-v2", model_type="embedding"),
+            DiscoveredModel(id="fake-whisper", model_type=None),
+        ]
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        if self.mode == "fail":
+            raise self._fail("fake failure")
+        return list(self.discovered)
 
     def _fail(self, message: str) -> Exception:
         return self.error or UpstreamError(message)
@@ -143,6 +162,33 @@ class FakeProvider(BaseProvider):
             vectors=[[0.5, -1.25, float(i)] for i in range(len(inputs))],
             usage=Usage(prompt_tokens=len(inputs) * 2),
             upstream_model=model.upstream_name,
+        )
+
+    # ------------------------------------------------------------------ rerank
+    async def rerank(
+        self,
+        model: ModelConfig,
+        query: str,
+        documents: list[str],
+        top_n: int | None,
+        provider_options: dict[str, Any],
+    ) -> UnifiedRerankResponse:
+        """Skor = 1/(1+indeks) dibalik: dokumen terakhir paling relevan (urutan teruji)."""
+        self.calls += 1
+        self.requests.append(
+            {"query": query, "documents": documents, "top_n": top_n, **provider_options}
+        )
+        if self.mode == "fail":
+            raise self._fail("fake failure")
+        results = [
+            RerankResult(index=i, relevance_score=(i + 1) / len(documents))
+            for i in reversed(range(len(documents)))
+        ]
+        return UnifiedRerankResponse(
+            results=results[:top_n],
+            usage=Usage(prompt_tokens=len(documents) * 3),
+            upstream_model=model.upstream_name,
+            runtime_meta=self.runtime_meta,
         )
 
     # ------------------------------------------------------------------ images

@@ -10,6 +10,25 @@ if TYPE_CHECKING:
     from app.models import Model, ModelRoute, Provider
 
 
+def derive_tasks(
+    model_type: str,
+    *,
+    tools: bool = False,
+    vision: bool = False,
+    json_mode: bool = False,
+    fim: bool = False,
+    config: dict[str, Any] | None = None,
+) -> tuple[str, ...]:
+    """Kapabilitas seragam lokal & remote (MIG-02): chat, completion (text-to-text/FIM),
+    embedding, rerank, text-to-image, image-to-image, vision, tools (agentic), json."""
+    if model_type == "image":
+        return tuple((config or {}).get("tasks") or ("text-to-image",))
+    if model_type != "chat":
+        return (model_type,)
+    flags = (("completion", fim), ("vision", vision), ("tools", tools), ("json", json_mode))
+    return ("chat", *(name for name, on in flags if on))
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderConfig:
     id: uuid.UUID
@@ -45,7 +64,7 @@ class ModelConfig:
     alias: str
     provider_code: str
     upstream_name: str
-    model_type: str  # chat | completion | embedding | image
+    model_type: str  # chat | completion | embedding | rerank | image
     tier: str = "light"
     supports_streaming: bool = True
     supports_tools: bool = False
@@ -68,6 +87,17 @@ class ModelConfig:
     @property
     def is_local(self) -> bool:
         return self.device != "remote"
+
+    @property
+    def tasks(self) -> tuple[str, ...]:
+        return derive_tasks(
+            self.model_type,
+            tools=self.supports_tools,
+            vision=self.supports_vision,
+            json_mode=self.supports_json_mode,
+            fim=self.supports_fim,
+            config=self.config,
+        )
 
     @classmethod
     def from_row(cls, row: "Model", provider_code: str) -> "ModelConfig":

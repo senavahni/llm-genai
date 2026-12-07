@@ -62,6 +62,9 @@ class InferenceService:
     async def completion(self, body: dict[str, Any], request_id: str | None) -> dict[str, Any]:
         return await self._call("completion", body, request_id)
 
+    async def rerank(self, body: dict[str, Any], request_id: str | None) -> dict[str, Any]:
+        return await self._call("rerank", body, request_id)
+
     async def _call(
         self, method: str, body: dict[str, Any], request_id: str | None
     ) -> dict[str, Any]:

@@ -69,6 +69,7 @@ def test_catalog_is_qwen_and_sd_on_openvino_gpu_npu():
         "local/qwen2.5-coder-1.5b",
         "local/qwen2.5-coder-7b",
         "local/qwen3-embedding-0.6b",
+        "local/qwen3-reranker-0.6b",
         "local/sd-1.5",
     ]
     for m in models:
@@ -78,6 +79,7 @@ def test_catalog_is_qwen_and_sd_on_openvino_gpu_npu():
             "openvino_vlm",
             "openvino_diffusion",
             "openvino_embed",
+            "openvino_rerank",
         )
         assert m["device"] in ("gpu", "npu")
         devices = [m["config"]["device"], *(m["config"].get("component_devices") or {}).values()]

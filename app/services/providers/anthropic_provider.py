@@ -6,6 +6,7 @@ import httpx2
 
 from app.schemas.catalog import ModelConfig
 from app.schemas.unified import (
+    DiscoveredModel,
     ProviderHealth,
     UnifiedChatRequest,
     UnifiedChatResponse,
@@ -112,6 +113,26 @@ class AnthropicProvider(BaseProvider):
                             yield chunk
             except Exception as exc:
                 raise self.map_error(exc) from exc
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        """Semua model Claude: chat + tools + vision + structured output."""
+        out: list[DiscoveredModel] = []
+        try:
+            async for m in self.client.models.list(limit=100):
+                out.append(
+                    DiscoveredModel(
+                        id=m.id,
+                        model_type="chat",
+                        display_name=getattr(m, "display_name", None),
+                        supports_tools=True,
+                        supports_vision=True,
+                        supports_json_mode=True,
+                        reported_capabilities=True,
+                    )
+                )
+        except Exception as exc:
+            raise self.map_error(exc) from exc
+        return out
 
     async def health(self) -> ProviderHealth:
         try:

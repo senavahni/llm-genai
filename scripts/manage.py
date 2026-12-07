@@ -9,6 +9,7 @@ python scripts\\manage.py create-key --project agent-a --name dev [--scopes chat
 python scripts\\manage.py replay-usage
 python scripts\\manage.py retention | export-usage --from .. --to .. --out x.csv
 python scripts\\manage.py verify-models [--quick] | clear-ov-cache --yes
+python scripts\\manage.py scan-local | add-local <path|org/repo>   :: lihat scripts/manage_models.py
 """
 
 import argparse
@@ -704,6 +705,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("clear-ov-cache", help="hapus cache compile OpenVINO (manual)")
     p.add_argument("--yes", action="store_true", help="konfirmasi (compile ulang NPU lama)")
     p.set_defaults(func=cmd_clear_ov_cache)
+
+    from scripts.manage_models import register_parsers  # MIG-02: scan-local, add-local, ...
+
+    register_parsers(sub)
     return parser
 
 

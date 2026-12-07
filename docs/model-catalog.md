@@ -99,6 +99,32 @@ Kandidat yang tidak punya kapabilitas yang diminta (tools, vision, JSON, FIM) di
 
 ## Menambah model lokal baru
 
+**Cara cepat (artefak yang sudah ada di disk).** Inspector membaca folder/file dan mengisi
+`model_type`, `runtime_backend`, kapabilitas (tools/agentic, vision, JSON, FIM), context,
+dimensi embedding, dan konfigurasi runtime. Sumber yang diterima: folder di `local_models/`, folder
+cache Hugging Face (`models--Org--Nama`), id repo `org/nama` yang sudah ada di cache HF, atau
+file `.gguf`. Path di luar folder model ditolak.
+
+| Format | Perlakuan |
+|---|---|
+| OpenVINO IR (`openvino_*.xml`) | dipakai langsung |
+| safetensors / cache HF | dikonversi dulu: `add-local ... --convert` (`optimum-cli`, offline, tanpa `trust_remote_code`) |
+| GGUF | `LLMPipeline` OpenVINO GenAI (eksperimental, ada peringatan) |
+
+```bat
+python scripts\manage.py scan-local                       :: daftar artefak + status
+python scripts\manage.py add-local local_models\openvino\Qwen3-4B-int4 --dry-run
+python scripts\manage.py add-local Qwen/Qwen3-Reranker-0.6B --convert --weight-format int8
+```
+
+Admin API setara: `GET /admin/local-models`, `POST /admin/local-models/inspect`,
+`POST /admin/local-models/register` (Konsol: menu **Tambah model**). Model terdaftar **nonaktif**
+secara default dengan `vram_mb` estimasi (bobot × 1,15). Ukur ulang dengan `measure_models.py`,
+masukkan alias ke `RUNTIME_ALLOWED_MODELS`, lalu aktifkan lewat profil atau `PATCH`. Template
+tool selain format Hermes (mis. `xml_function` LFM) membuat model terdeteksi tanpa tools.
+
+Langkah manual berikut tetap berlaku untuk model yang perlu dicatat di seed.
+
 Checklist budget (PRD §7.5): total `vram_mb` model pinned per device ≤ budget device (`.env`:
 budget = `GPU_TOTAL_MB − GPU_RESERVE_MB`, `NPU_TOTAL_MB − NPU_RESERVE_MB`; saat ini 5300 / 6200); model GPU non-pinned terbesar ≤ budget GPU; dan karena UMA,
 budget GPU + NPU harus menyisakan RAM untuk OS & aplikasi lain.
@@ -112,7 +138,7 @@ budget GPU + NPU harus menyisakan RAM untuk OS & aplikasi lain.
    `measure_models.py --update-yaml` mengisi `vram_mb`.
 3. **Daftarkan**: `manage.py seed --update-local`, atau `POST /admin/models` dengan `provider:
    "openvino"`, `device` gpu/npu (cpu ditolak), `runtime_backend` (`openvino_llm`,
-   `openvino_vlm`, `openvino_diffusion`), `artifact_path`, `vram_mb`. Admin API menolak (422) bila
+   `openvino_vlm`, `openvino_diffusion`, `openvino_embed`, `openvino_rerank`), `artifact_path`, `vram_mb`. Admin API menolak (422) bila
    artefak tidak ada atau total pinned melebihi budget.
 4. Katalog gateway & runtime di-reload otomatis setelah perubahan lewat Admin API (setelah `seed`
    CLI: `POST /admin/cache/reload`). Uji: `scripts\test-hardware.bat
@@ -131,7 +157,38 @@ mengubah kode, selama formatnya kompatibel dengan salah satu **adapter**:
 | `anthropic` | API format Anthropic Messages | proxy / gateway Anthropic |
 | `gemini` | API format Google Gemini | endpoint Gemini lain |
 
-Langkah (contoh lengkap di `docs/admin-api.http`, bagian providers):
+**Cara cepat: preset + discovery (MIG-02).** Preset tersedia untuk deepseek, groq, mistral,
+together, fireworks, xai, cerebras, dashscope, openrouter, jina, lmstudio, vllm,
+openai-compatible, dan anthropic-compatible (`GET /admin/provider-presets`). Discovery membaca
+`GET /models` provider (Anthropic/Gemini lewat SDK masing-masing). Jenis model ditebak dari id
+(`rerank`/`embed`/image; audio & moderasi dilewati). Harga, context, tools, dan vision diisi bila
+provider melaporkannya (mis. OpenRouter); selebihnya harga 0 dan muncul peringatan
+`pricing_missing`.
+
+```bat
+python scripts\manage.py add-provider deepseek            :: lalu isi DEEPSEEK_API_KEY di .env
+python scripts\manage.py discover-models deepseek
+python scripts\manage.py import-models deepseek --match "deepseek-*" --dry-run
+```
+
+API: `GET /admin/providers/{code}/discover`, `POST /admin/providers/{code}/import`
+(`{"match": ["deepseek-*"], "tier": "light", "is_enabled": false, "dry_run": false}`, maks. 200
+model per impor, satu transaksi + audit). Alias hasil impor: `<provider>/<id-dinormalisasi>`.
+
+**Opsi adapter per model** (`models.config`, divalidasi saat simpan, salah tipe → 422):
+
+| Kunci | Adapter | Fungsi |
+|---|---|---|
+| `max_tokens_param` | openai / runtime lokal | `max_tokens` atau `max_completion_tokens` |
+| `drop_params` | openai / runtime lokal | field yang ditolak model upstream dibuang |
+| `extra_body` | openai / runtime lokal | field tambahan per model (mis. `{"enable_thinking": false}`); `provider_options` caller menimpanya; `model`/`messages`/`stream` ditolak |
+| `json_mode_strategy` | anthropic | `prefill` untuk model lama |
+| `cached_input_cost_per_mtok` | semua | tarif input ter-cache |
+| `tasks` | image | `text-to-image`, `image-to-image` |
+
+Opsi provider: `adapter`, `auth: none`, `headers` (non-secret), `rerank_path` (default `/rerank`).
+
+Langkah manual (contoh lengkap di `docs/admin-api.http`, bagian providers):
 1. **Isi key di `.env`** dengan nama berpola `NAMA_API_KEY`, mis. `DEEPSEEK_API_KEY=...`.
    Restart gateway agar terbaca. Nilai key tidak pernah disimpan di DB, tidak tampil di log, dan
    tidak dikirim lewat Admin API.
@@ -183,7 +240,9 @@ walau pemegang key admin membuat provider dengan `base_url` sembarang.
 - Semua field model/pola di konsol berupa pemilih yang bisa dicari (klik = daftar, ketik =
   saring). Label harga: **GRATIS** (varian `:free`), **lokal (gratis)**, **harga belum diisi**
   (harga 0 yang bukan gratis), atau `$in / $out per 1 jt token (estimasi)`.
-- Data: `GET /admin/catalog` (konsol) dan `x_pricing` di `GET /v1/models` (klien, mis. MCP).
+- **Tambah model**: scan & daftarkan model lokal, tambah provider dari preset, cari & impor model
+  dari API provider.
+- Data: `GET /admin/catalog` (konsol), `x_pricing` dan `x_tasks` di `GET /v1/models` (klien).
 
 ## Profil operasional
 

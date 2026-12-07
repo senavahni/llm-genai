@@ -91,6 +91,11 @@ async def embeddings(request: Request) -> JSONResponse:
     return JSONResponse(result)
 
 
+async def rerank(request: Request) -> JSONResponse:
+    body = await _body(request)
+    return JSONResponse(await _state(request).service.rerank(body, _request_id(request)))
+
+
 async def image_generations(request: Request) -> JSONResponse:
     body = await _body(request)
     body.pop("image", None)  # text-to-image murni; image-to-image lewat /images/edits

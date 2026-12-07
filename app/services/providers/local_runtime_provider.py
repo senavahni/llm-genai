@@ -14,6 +14,7 @@ import structlog
 
 from app.schemas.catalog import ModelConfig
 from app.schemas.unified import (
+    DiscoveredModel,
     ProviderHealth,
     RuntimeMeta,
     UnifiedChatResponse,
@@ -23,6 +24,7 @@ from app.schemas.unified import (
     UnifiedImage,
     UnifiedImageRequest,
     UnifiedImageResponse,
+    UnifiedRerankResponse,
 )
 from app.services.providers.base import drop_none
 from app.services.providers.openai_provider import OpenAIProvider
@@ -141,6 +143,31 @@ class LocalRuntimeProvider(OpenAIProvider):
         self, data: dict[str, Any], model: ModelConfig
     ) -> UnifiedEmbeddingResponse:
         resp = super().map_embedding_response(data, model)
+        resp.runtime_meta = parse_runtime_meta(data)
+        return resp
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        raise CapabilityNotSupported(
+            "Model lokal didaftarkan dari artefak di disk: GET /admin/local-models"
+        )
+
+    # ---------------------------------------------------------------- rerank
+    def api_base(self) -> str:
+        return self.base_url
+
+    def auth_headers(self) -> dict[str, str]:
+        return {}  # X-Runtime-Token sudah di default_headers
+
+    def map_http_error(
+        self, status: int, data: dict[str, Any], retry_after: str | None
+    ) -> GatewayError:
+        mapped = self.map_runtime_error(status, data)
+        return mapped if mapped is not None else super().map_http_error(status, data, retry_after)
+
+    def map_rerank_response(
+        self, data: dict[str, Any], model: ModelConfig
+    ) -> UnifiedRerankResponse:
+        resp = super().map_rerank_response(data, model)
         resp.runtime_meta = parse_runtime_meta(data)
         return resp
 

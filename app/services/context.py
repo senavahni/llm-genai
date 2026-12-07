@@ -91,7 +91,7 @@ class Attempt:
 class RequestCtx:
     request_id: uuid.UUID
     auth: AuthContext
-    endpoint: str  # chat.completions | completions | embeddings | images.generations | images.edits
+    endpoint: str  # chat.completions | completions | embeddings | rerank | images.*
     requested_model: str
     is_stream: bool = False
     client_ip: str | None = None

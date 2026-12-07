@@ -49,7 +49,7 @@ def env_vars(settings: Settings) -> list[dict[str, Any]]:
         _var(
             "APP_PORT",
             core,
-            "Port Gateway (MCP memakai LLM_GATEWAY_URL ke port ini).",
+            "Port Gateway (klien memakai base URL http://<host>:<port>/v1).",
             state="ok",
             required=True,
             value=settings.app_port,

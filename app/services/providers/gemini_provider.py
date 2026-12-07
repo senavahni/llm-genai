@@ -9,6 +9,7 @@ from google.genai import types
 
 from app.schemas.catalog import ModelConfig
 from app.schemas.unified import (
+    DiscoveredModel,
     ProviderHealth,
     UnifiedChatRequest,
     UnifiedChatResponse,
@@ -140,6 +141,18 @@ class GeminiProvider(BaseProvider):
             upstream_model=model.upstream_name,
         )
 
+    async def list_models(self) -> list[DiscoveredModel]:
+        out: list[DiscoveredModel] = []
+        try:
+            pager = await self.client.aio.models.list(config={"page_size": 100})
+            async for m in pager:
+                parsed = gemini_discovered(m)
+                if parsed is not None:
+                    out.append(parsed)
+        except Exception as exc:
+            raise self.map_error(exc) from exc
+        return out
+
     async def health(self) -> ProviderHealth:
         try:
             pager = await self.client.aio.models.list(config={"page_size": 1})
@@ -150,3 +163,26 @@ class GeminiProvider(BaseProvider):
 
     async def shutdown(self) -> None:
         self._client_cache = None
+
+
+def gemini_discovered(m: Any) -> DiscoveredModel | None:
+    """`models/gemini-2.5-flash` + supported_actions → DiscoveredModel (chat atau embedding)."""
+    name = str(getattr(m, "name", "") or "").removeprefix("models/")
+    actions = set(getattr(m, "supported_actions", None) or ())
+    if "generateContent" in actions:
+        model_type, chat = "chat", True
+    elif "embedContent" in actions:
+        model_type, chat = "embedding", False
+    else:
+        return None
+    return DiscoveredModel(
+        id=name,
+        model_type=model_type,  # type: ignore[arg-type]
+        display_name=getattr(m, "display_name", None),
+        context_window=getattr(m, "input_token_limit", None),
+        max_output_tokens=getattr(m, "output_token_limit", None) if chat else None,
+        supports_tools=chat,
+        supports_vision=chat,
+        supports_json_mode=chat,
+        reported_capabilities=True,
+    )

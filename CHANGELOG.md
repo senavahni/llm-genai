@@ -6,6 +6,24 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 ## [Unreleased]
 
 ### Ditambahkan
+- **Registrasi model lokal yang sudah ada (MIG-02)**: inspector artefak (IR OpenVINO,
+  safetensors/cache HF, GGUF) mendeteksi jenis, backend, tools/agentic, vision, JSON, FIM, dan
+  context. Perintah `manage.py scan-local` / `add-local [--convert]`, endpoint
+  `GET /admin/local-models`, `POST /admin/local-models/inspect|register`.
+- **Rerank**: backend runtime `openvino_rerank` (`TextRerankPipeline`), `POST /v1/rerank`
+  (scope `embeddings`; lokal & remote OpenAI-compatible seperti Jina), model
+  `local/qwen3-reranker-0.6b` (nonaktif di seed, aktif di profil `full`), dan migrasi `0007_rerank`.
+- **Preset & discovery provider**: 14 preset (`GET /admin/provider-presets`),
+  `GET /admin/providers/{code}/discover`, dan `POST /admin/providers/{code}/import` (glob,
+  maks. 200, nonaktif default, satu transaksi + audit). CLI: `add-provider`,
+  `discover-models`, `import-models`.
+- **Opsi adapter per model** divalidasi saat simpan (`max_tokens_param`, `drop_params`,
+  `extra_body` baru, `json_mode_strategy`, …); provider `config.rerank_path`.
+- `x_tasks` di `/v1/models` dan `tasks` di Admin API model: tugas seragam untuk model lokal &
+  remote. `x_capabilities.rerank`.
+- Konsol: menu **Tambah model** (model lokal di disk, preset provider, discovery & impor).
+- Smoke klien generik (provisioning Admin API + SDK `openai`), [kontrak publik](docs/migration/public-contract.md),
+  dan [panduan migrasi konsumen](docs/migration/consumer-guide.md) (MIG-01/03).
 - **Embedding lokal v1.0.0 (LGW-V1-01..03)**: `local/qwen3-embedding-0.6b` (Qwen3-Embedding-0.6B,
   OpenVINO INT8, GPU, 1024 dim) lewat backend runtime `openvino_embed`
   (`TextEmbeddingPipeline`), `/v1/embeddings` runtime → provider lokal → route `embed-local`
@@ -30,6 +48,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
   `X-Gateway-Warning: quota_80pct:<periode>_<metrik>` saat pemakaian ≥ 80% batas.
 
 ### Diubah
+- Konsol tidak lagi meng-hardcode project `marketing-mcp`; checklist mulai dihitung per project
+  aktif (MIG-01).
+- Env var provider yang di-set eksplisit (termasuk kosong) kini menang atas `.env`.
 - Adapter Anthropic: `response_format: json_schema` memakai structured outputs native
   (`output_config.format`), bukan prefill (ditolak model Claude 4.6+); `json_object` tanpa skema
   → instruksi di system prompt.

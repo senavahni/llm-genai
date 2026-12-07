@@ -16,6 +16,7 @@ ASSETS = {
     "console.css": "text/css",
     "kit.js": "text/javascript",
     "usage-charts.js": "text/javascript",
+    "models-page.js": "text/javascript",
 }
 LOOPBACK_PEERS = {"127.0.0.1", "::1"}
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}

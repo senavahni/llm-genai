@@ -280,8 +280,40 @@ class TextEmbeddingPipeline:
         return [self.vector(t) for t in texts]
 
 
+# -------------------------------------------------------------- rerank palsu
+class _RerankConfig:
+    def __init__(self) -> None:
+        self.top_n = 3
+        self.max_length: int | None = None
+        self.padding_side: str | None = None
+
+
+class TextRerankPipeline:
+    """Skor = jumlah kata query yang muncul di dokumen / jumlah kata query; terurut menurun,
+    dipotong `config.top_n` (perilaku pipeline asli)."""
+
+    Config = _RerankConfig
+    instances: list["TextRerankPipeline"] = []
+
+    def __init__(self, path: str, device: str, config: Any = None, **props: Any) -> None:
+        self.path, self.device, self.config, self.props = path, device, config, props
+        self.calls: list[int] = []
+        TextRerankPipeline.instances.append(self)
+
+    def rerank(self, query: str, texts: list[str]) -> list[tuple[int, float]]:
+        self.calls.append(len(texts))
+        words = set(query.lower().split())
+        scores = [
+            (i, len(words & set(t.lower().split())) / max(len(words), 1))
+            for i, t in enumerate(texts)
+        ]
+        scores.sort(key=lambda s: -s[1])
+        return scores[: self.config.top_n if self.config else 3]
+
+
 def module() -> SimpleNamespace:
     return SimpleNamespace(
+        TextRerankPipeline=TextRerankPipeline,
         Image2ImagePipeline=Image2ImagePipeline,
         Text2ImagePipeline=Text2ImagePipeline,
         CppStdGenerator=CppStdGenerator,

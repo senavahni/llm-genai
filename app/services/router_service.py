@@ -42,7 +42,7 @@ class AllCandidatesFailed(UpstreamError):
 
 @dataclass(frozen=True, slots=True)
 class Capabilities:
-    model_type: str = "chat"  # chat | completion | embedding | image
+    model_type: str = "chat"  # chat | completion | embedding | rerank | image
     tools: bool = False
     vision: bool = False
     json: bool = False

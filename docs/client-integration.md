@@ -2,7 +2,9 @@
 
 Gateway kompatibel dengan API OpenAI (`/v1/chat/completions`, `/v1/completions`,
 `/v1/embeddings`, `/v1/images/generations`, `/v1/images/edits`, `/v1/models`). Semua SDK/tool yang
-bisa mengganti *base URL* OpenAI bisa langsung dipakai.
+bisa mengganti *base URL* OpenAI bisa langsung dipakai. Ekstensi gateway: `POST /v1/rerank`
+(format Jina/Cohere) dan field `x_*` di `/v1/models`. Kontrak lengkapnya ada di
+[migration/public-contract.md](migration/public-contract.md).
 
 | Yang dibutuhkan | Nilai |
 |---|---|
@@ -256,6 +258,23 @@ lokal ini menerima hingga 2048 token per input pada konfigurasi katalog saat ini
 panjang menghasilkan `400 input_too_long`. Untuk mengizinkan pemotongan, kirim
 `provider_options.truncate=true`. Pilih `dimensions` sesuai dukungan model dan pakai dimensi yang
 sama saat membangun indeks dan mencari. Tag request menerima maksimal lima pasangan kunci/nilai.
+
+## Rerank
+
+```python
+resp = client.post(
+    "/rerank",
+    cast_to=object,
+    body={"model": "local/qwen3-reranker-0.6b", "query": "kucing",
+          "documents": ["harga saham", "kucing makan ikan"], "top_n": 1},
+)
+# {"object": "list", "model": ..., "results": [{"index": 1, "relevance_score": 0.93}], "usage": {...}}
+```
+
+Scope key: `embeddings`. `documents` berisi string atau `{"text": ...}` (1–1000). Isi
+`return_documents: true` agar teks dokumen ikut di hasil. Model lokal menerima
+`provider_options.truncate=true`. Model rerank remote (mis. Jina) memakai `POST {base_url}/rerank`
+provider. Cari model rerank dengan `x_tasks` berisi `"rerank"` di `GET /v1/models`.
 
 ## Hasil eksekusi
 

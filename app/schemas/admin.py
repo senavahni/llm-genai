@@ -162,6 +162,16 @@ class ProviderCreate(_In):
     config: dict[str, Any] = Field(default_factory=dict)
 
 
+class ProviderImport(_In):
+    """Impor model hasil `GET /admin/providers/{code}/discover` (MIG-02)."""
+
+    # glob atas id upstream (case-sensitive), mis. ["deepseek-*"], ["*"] = semua
+    match: list[str] = Field(min_length=1, max_length=50)
+    tier: Literal["light", "heavy"] = "light"
+    is_enabled: bool = False  # aman: aktifkan setelah harga & kapabilitas dicek
+    dry_run: bool = False
+
+
 class ProviderOut(_Out):
     id: uuid.UUID
     code: str
@@ -179,7 +189,7 @@ class ProviderOut(_Out):
 # ------------------------------------------------------------------- model
 class _ModelFields(_In):
     upstream_name: str | None = Field(default=None, max_length=256)
-    model_type: Literal["chat", "completion", "embedding", "image"] | None = None
+    model_type: Literal["chat", "completion", "embedding", "rerank", "image"] | None = None
     tier: Literal["light", "heavy"] | None = None
     supports_streaming: bool | None = None
     supports_tools: bool | None = None
@@ -191,7 +201,14 @@ class _ModelFields(_In):
     embedding_dimensions: int | None = Field(default=None, ge=1)
     device: Literal["remote", "gpu", "npu", "cpu"] | None = None
     runtime_backend: (
-        Literal["openvino_llm", "openvino_vlm", "openvino_diffusion", "openvino_embed"] | None
+        Literal[
+            "openvino_llm",
+            "openvino_vlm",
+            "openvino_diffusion",
+            "openvino_embed",
+            "openvino_rerank",
+        ]
+        | None
     ) = None
     artifact_path: str | None = None
     artifact_sha256: str | None = Field(default=None, min_length=64, max_length=64)
@@ -209,11 +226,32 @@ class ModelCreate(_ModelFields):
     alias: str = Field(min_length=1, max_length=128)
     provider: str
     upstream_name: str = Field(min_length=1, max_length=256)  # type: ignore[assignment]
-    model_type: Literal["chat", "completion", "embedding", "image"]  # type: ignore[assignment]
+    model_type: Literal["chat", "completion", "embedding", "rerank", "image"]  # type: ignore[assignment]
 
 
 class ModelUpdate(_ModelFields):
     pass
+
+
+class LocalModelInspect(_In):
+    """Path artefak (relatif root proyek / absolut di folder model), folder cache HF, atau id
+    repo `org/nama` yang sudah ada di cache Hugging Face lokal."""
+
+    source: str = Field(min_length=1, max_length=1024)
+
+
+class LocalModelRegister(LocalModelInspect):
+    """Daftarkan artefak lokal; field kosong = hasil deteksi inspector (MIG-02)."""
+
+    alias: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._/-]{0,127}$")
+    device: Literal["gpu", "npu"] = "gpu"
+    tier: Literal["light", "heavy"] | None = None
+    is_enabled: bool = False
+    is_pinned: bool = False
+    supports_tools: bool | None = None
+    supports_vision: bool | None = None
+    license: str | None = Field(default=None, max_length=64)
+    config: dict[str, Any] = Field(default_factory=dict)  # digabung di atas config hasil deteksi
 
 
 class ModelOut(_Out):
@@ -222,6 +260,7 @@ class ModelOut(_Out):
     provider_code: str
     upstream_name: str
     model_type: str
+    tasks: list[str]  # turunan model_type + supports_* + config.tasks (MIG-02)
     tier: str
     supports_streaming: bool
     supports_tools: bool

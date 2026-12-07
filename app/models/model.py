@@ -23,7 +23,7 @@ from app.models.base import EMPTY_JSONB, Base, TimestampMixin, check_in, uuid_pk
 if TYPE_CHECKING:
     from app.models.provider import Provider
 
-MODEL_TYPES = ("chat", "completion", "embedding", "image")
+MODEL_TYPES = ("chat", "completion", "embedding", "image", "rerank")
 MODEL_TIERS = ("light", "heavy")
 MODEL_DEVICES = ("remote", "gpu", "npu", "cpu")
 # retired = model lama yang dinonaktifkan (llama.cpp/embedding lokal), disimpan demi riwayat
@@ -32,6 +32,7 @@ RUNTIME_BACKENDS = (
     "openvino_vlm",
     "openvino_diffusion",
     "openvino_embed",
+    "openvino_rerank",
     "retired",
 )
 

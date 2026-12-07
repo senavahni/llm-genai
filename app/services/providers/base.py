@@ -10,6 +10,7 @@ import httpx2
 from app.core.config import valid_provider_key_env
 from app.schemas.catalog import ModelConfig, ProviderConfig
 from app.schemas.unified import (
+    DiscoveredModel,
     ProviderHealth,
     UnifiedChatRequest,
     UnifiedChatResponse,
@@ -19,6 +20,7 @@ from app.schemas.unified import (
     UnifiedEmbeddingResponse,
     UnifiedImageRequest,
     UnifiedImageResponse,
+    UnifiedRerankResponse,
 )
 from app.utils.errors import CapabilityNotSupported
 from app.utils.logger import get_logger
@@ -90,6 +92,20 @@ class BaseProvider(ABC):
         self, model: ModelConfig, req: UnifiedImageRequest
     ) -> UnifiedImageResponse:
         raise CapabilityNotSupported(f"Provider {self.cfg.code} tidak mendukung image generation")
+
+    async def rerank(
+        self,
+        model: ModelConfig,
+        query: str,
+        documents: list[str],
+        top_n: int | None,
+        provider_options: dict[str, Any],
+    ) -> UnifiedRerankResponse:
+        raise CapabilityNotSupported(f"Provider {self.cfg.code} tidak mendukung rerank")
+
+    async def list_models(self) -> list[DiscoveredModel]:
+        """Daftar model dari API provider (discovery/impor, MIG-02)."""
+        raise CapabilityNotSupported(f"Provider {self.cfg.code} tidak mendukung daftar model")
 
 
 def drop_none(data: dict[str, Any]) -> dict[str, Any]:

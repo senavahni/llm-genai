@@ -79,6 +79,17 @@ async def test_drop_params_removes_sampling_fields_unsupported_by_model(mock_htt
     assert sent["seed"] == 7
 
 
+async def test_model_extra_body_merged_and_caller_options_win(mock_http, settings):  # MIG-02
+    # mis. DashScope/Qwen3: matikan thinking per model tanpa adapter baru
+    http, rec = mock_http(lambda r: json_response(CHAT_OK))
+    model = model_cfg(
+        "openai", "qwen3", config={"extra_body": {"enable_thinking": False, "top_k": 20}}
+    )
+    await _provider(http, settings).chat(model, _req(provider_options={"top_k": 5}))
+    assert rec.last_json["enable_thinking"] is False
+    assert rec.last_json["top_k"] == 5
+
+
 async def test_json_schema_response_format_passed_as_is(mock_http, settings):  # LGW-V1-06
     http, rec = mock_http(lambda r: json_response(CHAT_OK))
     rf = {
