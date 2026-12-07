@@ -4,9 +4,16 @@
 !.env.example
 *.bak
 
+# tool AI/agent & knowledge graph (konfigurasi lokal, bukan bagian proyek)
 .claude/
-.claude/*
+CLAUDE.md
 CLAUDE.MD
+AGENTS.md
+.codex/
+.mcp.json
+.cursor/
+graphify-out/
+.graphify/
 
 # python
 __pycache__/
@@ -50,8 +57,4 @@ backups/
 
 # sertifikat & private key TLS Traefik (TASK-22)
 deploy/traefik/certs/
-# Codex local configuration
-.codex/
 
-# Graphify generated data (jika ada)
-.graphify/
