@@ -36,7 +36,9 @@ if defined NO_RUNTIME (
   echo [4/5] Local Runtime dilewati ^(--no-runtime^)
   goto :gateway
 )
-echo [4/5] Local Runtime (GPU/NPU) - warmup model pinned...
+rem RUNTIME_AUTOLOAD=false (default): runtime siap tanpa compile; model lokal dinyalakan manual
+rem dari Konsol (menu "Model lokal"). RUNTIME_AUTOLOAD=true: warmup model pinned seperti dulu.
+echo [4/5] Local Runtime (GPU/NPU) - model lokal mati sampai dinyalakan di Konsol...
 "%PY%" scripts\wait_port.py 127.0.0.1 %RUNTIME_PORT% 1 >nul 2>&1 && (echo       sudah berjalan) || (
   start "llm-runtime" /min cmd /c ""%HERE%start-runtime.bat""
 )

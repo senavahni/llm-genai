@@ -141,7 +141,7 @@ Kondisi awal: profil `remote-only`; runtime punya backend `ov_llm`, `ov_vlm`, `o
 **Checklist**
 - [ ] Test unit/integrasi 01–06; hardware test `-m gpu` untuk embedding; secret scan.
 - [ ] `docs/model-catalog.md`: hapus "tidak ada embedding lokal", tambah `local/qwen3-embedding-0.6b` (sumber, lisensi, sha256, `vram_mb` terukur), route `embed-local`/`creative`/`extract`, profil `remote-embed-gpu`, aturan whitelist. `docs/client-integration.md`: `input_type`, `X-Priority`, `X-Request-Tags`, batas input. `docs/operations.md`: start dengan runtime, troubleshooting GPU.
-- [ ] `.env.example`, `seed_models.yaml`, `scripts/profiles/`.
+- [x] `.env.example`, `seed_models.yaml`, `scripts/profiles/`.
 - [ ] `pyproject.toml` → `1.0.0`, `CHANGELOG.md`, tag `v1.0.0`; E2E lintas repo F1–F5 bersama MCP-V1-19 & DSH-V1-14.
 
 **Acceptance Criteria:** stack tiga project berjalan dengan `remote-embed-gpu`; hanya Qwen3-Embedding termuat; kriteria rilis lintas repo lulus.

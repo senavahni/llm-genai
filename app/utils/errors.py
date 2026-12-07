@@ -163,6 +163,14 @@ class ModelLoadFailed(UpstreamError):
     code = "model_load_failed"
 
 
+class ModelNotStarted(UpstreamError):
+    """Model lokal belum dinyalakan (RUNTIME_AUTOLOAD=false). Retryable agar route fallback,
+    tetapi tidak dihitung circuit breaker (bukan kerusakan)."""
+
+    http_status = 503
+    code = "model_not_started"
+
+
 class ProviderUnavailable(UpstreamError):
     """Provider tidak terjangkau (mis. Local Runtime mati / koneksi ditolak)."""
 

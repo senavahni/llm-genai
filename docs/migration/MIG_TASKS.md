@@ -71,8 +71,12 @@ Status dan prioritas ada di [TASKS](../TASKS.md). Batas repo mengikuti [ADR-019]
 | 9 | MIG-03: kontrak publik + panduan migrasi konsumen | review dokumen | selesai: [kontrak](public-contract.md) · [panduan](consumer-guide.md) |
 
 ## Tindak lanjut
-- Uji kesetaraan skor Qwen3-Reranker (OpenVINO GenAI vs referensi HF). Pada smoke GPU, dokumen
-  tidak relevan masih mendapat skor 0,29–0,52; urutannya benar.
+- ~~Uji kesetaraan skor Qwen3-Reranker (OpenVINO GenAI vs referensi HF).~~ Selesai 7 Des 2026:
+  `TextRerankPipeline` mengabaikan `chat_template.jinja`, jadi skor sebelumnya hampir acak. Backend
+  kini merakit prompt (`query_template`/`document_template`), dan INT4 lulus. INT8 lebih akurat
+  (detail: [hardware.md](../hardware.md#kesetaraan-rerank-lokal--qwen3-reranker-06b-7-desember-2026)).
+- DB dev yang sudah memuat `local/qwen3-reranker-0.6b` perlu `manage.py seed --update-local`
+  (atau edit config model di konsol) agar template prompt reranker terpasang.
 - Format tool `xml_function` (LFM) belum didukung, jadi model seperti itu terdaftar tanpa tools.
 - DB dev perlu `manage.py seed` (keputusan operator) agar entri katalog terbaru masuk.
 - Migrasi di repo MCP/Dashboard sesuai [panduan konsumen](consumer-guide.md).

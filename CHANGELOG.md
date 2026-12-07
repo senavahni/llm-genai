@@ -46,8 +46,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
   warning) disimpan di `requests.tags` (index GIN, migrasi `0006_usage_tags`);
   `GET /admin/usage/by-tag?key=…&match=job:…`. Kuota project memberi
   `X-Gateway-Warning: quota_80pct:<periode>_<metrik>` saat pemakaian ≥ 80% batas.
+- Konsol: menu **Model lokal** untuk menyalakan/mematikan model GPU/NPU (status, memori device).
+- `scripts/spike_rerank.py`: uji kesetaraan Qwen3-Reranker vs referensi HF FP32 (hasil di
+  `docs/hardware.md`).
 
 ### Diubah
+- **Model lokal dinyalakan manual** (`RUNTIME_AUTOLOAD=false`, default): runtime start tanpa
+  compile/warmup, request ke model yang mati → `503 model_not_started` dan route jatuh ke kandidat
+  berikutnya tanpa membuka circuit breaker. Restart mematikan semua model. Perilaku lama:
+  `RUNTIME_AUTOLOAD=true` (dibutuhkan hardware test e2e). `/health/ready` runtime: `status: manual`.
 - Konsol tidak lagi meng-hardcode project `marketing-mcp`; checklist mulai dihitung per project
   aktif (MIG-01).
 - Env var provider yang di-set eksplisit (termasuk kosong) kini menang atas `.env`.
@@ -61,6 +68,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
   tangguhkan/arsipkan), Provider (status env API key + tes koneksi), File .env. Penjelasan di tiap
   halaman; nilai secret tidak pernah ditampilkan atau diubah dari konsol.
 - `GET /admin/env-status`: status variabel `.env` & env API key per provider (nama + keadaan saja).
+
+### Diperbaiki
+- **Skor rerank Qwen3-Reranker lokal hampir acak**: `TextRerankPipeline` mengabaikan
+  `chat_template.jinja`, jadi prompt yes/no tidak pernah sampai ke model. Backend kini merakit
+  prompt dari `config.query_template`/`document_template` (seed + `add-local` untuk Qwen3). DB
+  lama: `manage.py seed --update-local`.
 
 ## [0.1.0] — 2026-10-28
 

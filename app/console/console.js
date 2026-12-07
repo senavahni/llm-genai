@@ -817,6 +817,7 @@
         { id: 'projects', label: 'Project & Key', hint: 'buat, rotasi, cabut, kuota', render: projectsPage },
         { id: 'providers', label: 'Provider', hint: 'model, harga, auto per provider', render: providersPage },
         { id: 'models', label: 'Tambah model', hint: 'lokal di disk, preset, impor', render: (ctx) => ModelsPage.render(ctx, pageHead) },
+        { id: 'runtime', label: 'Model lokal', hint: 'nyalakan / matikan GPU/NPU', render: (ctx) => RuntimePage.render(ctx, pageHead) },
         { id: 'routes', label: 'Route', hint: 'kandidat fast, smart, …', render: routesPage },
         { id: 'env', label: 'File .env', hint: 'status variabel & secret baru', render: envPage },
         { id: 'usage', label: 'Usage', hint: 'token & biaya per project/provider', render: usagePage },

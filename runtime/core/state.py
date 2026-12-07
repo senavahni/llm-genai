@@ -64,8 +64,15 @@ class RuntimeState:
         return {s.alias: self.managers[s.device].is_loaded(s.alias) for s in self.pinned_specs()}
 
     @property
+    def autoload(self) -> bool:
+        return bool(self.settings.runtime_autoload)
+
+    @property
     def ready(self) -> bool:
-        return not self.shutting_down and all(self.pinned_status().values())
+        # mode manual: siap tanpa model termuat (model menyala hanya lewat tombol Nyalakan)
+        if self.shutting_down:
+            return False
+        return not self.autoload or all(self.pinned_status().values())
 
     async def warmup(self) -> None:
         """Muat model pinned (berurutan per device). Gagal → dicatat, runtime tetap hidup."""
@@ -86,12 +93,15 @@ class RuntimeState:
             )
 
     def start_warmup(self) -> None:
+        if not self.autoload:
+            return  # RUNTIME_AUTOLOAD=false: tidak ada compile saat start / reload katalog
         if self.warmup_task is None or self.warmup_task.done():
             self.warmup_task = asyncio.ensure_future(self.warmup())
 
     def status(self) -> dict[str, Any]:
         return {
             "ready": self.ready,
+            "autoload": self.autoload,
             "uptime_s": round(time.monotonic() - self.started_at, 1),
             "allow_cpu_fallback": self.settings.allow_cpu_fallback,
             "devices": {

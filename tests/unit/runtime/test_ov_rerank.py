@@ -78,6 +78,24 @@ async def test_rerank_scores_all_documents_across_batches_sorted(fake, spec):
     assert result["usage"]["prompt_tokens"] > 0
 
 
+async def test_prompt_templates_wrap_query_and_documents(fake, spec):
+    # TextRerankPipeline tidak memakai chat_template.jinja: reranker decoder (Qwen3) butuh
+    # prompt yes/no yang dirakit backend, dan token prompt ikut dihitung.
+    backend = await _loaded(
+        spec(query_template="<Q>: {query}\n<D>:", document_template=" {document}<END>")
+    )
+    plain = await _loaded(spec())
+
+    result = await backend.rerank({"model": "x", "query": "kucing", "documents": DOCS[:2]})
+    raw = await plain.rerank({"model": "x", "query": "kucing", "documents": DOCS[:2]})
+
+    query, texts = fake.TextRerankPipeline.instances[0].inputs[0]
+    assert query == "<Q>: kucing\n<D>:"
+    assert texts == [" kucing tidur di sofa<END>", " harga saham naik<END>"]
+    assert fake.TextRerankPipeline.instances[1].inputs[0] == ("kucing", DOCS[:2])
+    assert result["usage"]["prompt_tokens"] > raw["usage"]["prompt_tokens"]
+
+
 async def test_top_n_truncates(fake, spec):
     backend = await _loaded(spec())
 

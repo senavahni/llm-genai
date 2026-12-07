@@ -17,6 +17,7 @@ from app.utils.errors import (
     GatewayError,
     ModelBusy,
     ModelLoadFailed,
+    ModelNotStarted,
 )
 from app.utils.logger import get_logger
 from runtime.backends import create_backend
@@ -113,8 +114,10 @@ class DeviceManager:
         oom_patterns: Sequence[str] = DEFAULT_OOM_PATTERNS,
         max_workers: int = 2,
         clock: Callable[[], float] = time.monotonic,
+        autoload: bool = True,
     ) -> None:
         self.device = device
+        self.autoload = autoload  # False: request tidak memicu load (model dinyalakan manual)
         self.budget_mb = budget_mb
         self.min_residency_s = min_residency_s
         self.queue_timeout_s = queue_timeout_s
@@ -206,6 +209,11 @@ class DeviceManager:
         start = time.monotonic()
         deadline = start + self.queue_timeout_s
         load_ms = 0
+        if spec.alias not in self._loaded and not self.autoload:
+            raise ModelNotStarted(
+                f"{spec.alias} belum dinyalakan; tekan Nyalakan di Konsol (Model lokal) atau "
+                f"POST /admin/runtime/models/{spec.alias}/load"
+            )
         if spec.alias not in self._loaded:
             load_ms = await self._ensure_loaded(spec, f"request:{request_id}", request_id, deadline)
         entry = self._loaded[spec.alias]

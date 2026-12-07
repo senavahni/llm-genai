@@ -1,7 +1,9 @@
 @echo off
 rem Launcher satu klik: PostgreSQL -> aktivasi conda env llm-genai -> migrasi -> (runtime lokal) -> gateway.
 rem Opsi diteruskan ke scripts\start-all.bat, mis.:
-rem   start.bat --no-runtime   hanya provider remote (OpenAI dkk), tanpa model lokal GPU/NPU: start paling cepat
+rem   start.bat --no-runtime   tanpa proses runtime lokal sama sekali (hanya provider remote)
+rem Default: runtime ikut start TANPA compile model; nyalakan model lokal di Konsol > Model lokal
+rem (RUNTIME_AUTOLOAD=true di .env untuk perilaku lama: warmup model pinned saat start).
 rem   start.bat --lan          gateway bind 0.0.0.0 agar bisa diakses dari mesin lain
 setlocal
 set "CONDA_ROOT=D:\Miniconda3"

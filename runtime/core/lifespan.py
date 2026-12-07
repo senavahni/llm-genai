@@ -47,6 +47,7 @@ def build_state(
             backend_factory=backend_factory,
             events=events,
             max_workers=max(1, replicas),
+            autoload=settings.runtime_autoload,
         )
     return RuntimeState(
         settings=settings,

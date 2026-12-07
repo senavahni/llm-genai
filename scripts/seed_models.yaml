@@ -168,8 +168,10 @@ models:
                document: ""},
              cache_dir: local_models/ov_cache}
 
-  # Rerank lokal (MIG-02): Qwen3-Reranker-0.6B INT4 lewat TextRerankPipeline (template
-  # yes/no dari chat_template.jinja model). Nonaktif secara default; aktifkan lewat profil lalu
+  # Rerank lokal (MIG-02): Qwen3-Reranker-0.6B INT4 lewat TextRerankPipeline. Pipeline TIDAK
+  # memakai chat_template.jinja: prompt yes/no dirakit backend dari query_template/document_template
+  # (= QWEN3_RERANK di app/services/model_inspect.py; kesetaraan: scripts/spike_rerank.py).
+  # Nonaktif secara default; aktifkan lewat profil lalu
   # panggil alias model langsung. Sengaja TANPA route seed: target route ke model lokal nonaktif
   # dibersihkan `seed --update-local`; buat route lewat Admin API setelah model aktif.
   # vram_mb = estimasi ukuran bobot (manage.py add-local); ukur dengan measure_models.py.
@@ -190,7 +192,13 @@ models:
     license: apache-2.0
     supports_streaming: false
     context_window: 40960
-    config: {device: GPU, max_batch: 16, max_input_tokens: 2048, cache_dir: local_models/ov_cache}
+    config:
+      device: GPU
+      max_batch: 16
+      max_input_tokens: 2048
+      cache_dir: local_models/ov_cache
+      query_template: "<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: {query}\n<Document>:"
+      document_template: " {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
   # ===================== Remote (contoh) =====================
   # Harga USD per 1 juta token (halaman pricing resmi, Nov 2026); cached = harga cache hit/read.

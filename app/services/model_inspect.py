@@ -43,6 +43,18 @@ QWEN_FIM = {
     "fim_template": "<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>",
     "fim_stop": ["<|endoftext|>", "<|fim_pad|>", "<|file_sep|>"],
 }
+# Prompt yes/no Qwen3-Reranker (model card). TextRerankPipeline mengirim query + dokumen mentah
+# tanpa chat template, jadi backend merakit prompt; dipotong di "<Document>:" | " {document}"
+# agar tokenisasi sama dengan prompt utuh. Diverifikasi scripts/spike_rerank.py.
+QWEN3_RERANK = {
+    "query_template": (
+        "<|im_start|>system\nJudge whether the Document meets the requirements based on the "
+        'Query and the Instruct provided. Note that the answer can only be "yes" or "no".'
+        "<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve relevant "
+        "passages that answer the query\n<Query>: {query}\n<Document>:"
+    ),
+    "document_template": " {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+}
 GGUF_WARNING = (
     "GGUF dibaca OpenVINO GenAI secara eksperimental (arsitektur & kuantisasi terbatas, mis. "
     "Llama/Qwen2/Qwen3 Q4_0/Q4_K_M/Q8_0/F16); uji dengan smoke_local sebelum dipakai"
@@ -328,6 +340,8 @@ def _kind_fields(
         config["max_input_tokens"] = min(
             int(context or DEFAULT_MAX_INPUT_TOKENS), DEFAULT_MAX_INPUT_TOKENS
         )
+        if kind == "rerank" and s.arch.startswith("Qwen3"):  # CausalLM maupun varian seq-cls
+            config.update(QWEN3_RERANK)
         if kind == "embed":
             config.update(pooling=_pooling(s), max_batch=8)
             hidden = s.text_cfg("hidden_size")

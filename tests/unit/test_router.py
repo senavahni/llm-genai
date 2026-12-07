@@ -17,6 +17,7 @@ from app.utils.errors import (
     ModelBusy,
     ModelNotAllowed,
     ModelNotFound,
+    ModelNotStarted,
     ServiceUnavailable,
     UpstreamBadRequest,
     UpstreamError,
@@ -251,6 +252,24 @@ async def test_fallback_on_retryable_error():  # AC1
     assert ctx.attempts[0].error_type == "upstream_error"
     assert ctx.served_by.alias == "openai/gpt-heavy"
     assert ctx.headers()["X-Gateway-Attempts"] == "2"
+
+
+async def test_unstarted_local_model_falls_back_without_opening_breaker():
+    # model lokal belum dinyalakan (RUNTIME_AUTOLOAD=false) → kandidat berikutnya, tanpa
+    # menandai model rusak: setelah dinyalakan, route langsung memakainya lagi
+    off = _provider("openvino", mode="fail", error=ModelNotStarted("local/qwen2.5-7b mati"))
+    providers = _all_providers(openvino=off)
+    router = Router(_registry(providers))
+    ctx = _ctx("fast")
+    resp, _ = await ChatService(router).execute(
+        ctx, REQ, await router.resolve("fast", ctx.auth, CHAT)
+    )
+    assert resp.content == "Hello!" and ctx.served_by.alias == "gemini/flash"
+    assert ctx.attempts[0].error_type == "model_not_started"
+    local = router.registry.catalog.models["local/qwen2.5-7b"]
+    for _ in range(10):
+        router._failed(ctx, local, 0.0, ModelNotStarted("mati"))
+    assert not router.breaker.is_open("local/qwen2.5-7b")
 
 
 async def test_non_retryable_error_fails_immediately():  # AC2

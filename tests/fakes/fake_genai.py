@@ -298,10 +298,12 @@ class TextRerankPipeline:
     def __init__(self, path: str, device: str, config: Any = None, **props: Any) -> None:
         self.path, self.device, self.config, self.props = path, device, config, props
         self.calls: list[int] = []
+        self.inputs: list[tuple[str, list[str]]] = []
         TextRerankPipeline.instances.append(self)
 
     def rerank(self, query: str, texts: list[str]) -> list[tuple[int, float]]:
         self.calls.append(len(texts))
+        self.inputs.append((query, list(texts)))
         words = set(query.lower().split())
         scores = [
             (i, len(words & set(t.lower().split())) / max(len(words), 1))

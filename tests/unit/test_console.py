@@ -58,6 +58,15 @@ async def test_models_page_asset_served_and_loaded_by_index() -> None:  # MIG-02
     assert '<script src="/console/models-page.js"></script>' in index.text
 
 
+async def test_runtime_page_turns_models_on_and_off() -> None:  # model lokal dinyalakan manual
+    async with _client() as c:
+        page = await c.get("/console/runtime-page.js")
+        index = await c.get("/console")
+    assert page.status_code == 200
+    assert "/admin/runtime/models/" in page.text and "Nyalakan" in page.text
+    assert '<script src="/console/runtime-page.js"></script>' in index.text
+
+
 @pytest.mark.parametrize("name", ["index.html", ".env", "..%2F.env", "x.py"])
 async def test_console_serves_only_whitelisted_assets(name: str) -> None:
     async with _client() as c:

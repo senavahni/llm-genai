@@ -54,7 +54,12 @@ def _probe(gpu=True, npu=True) -> DeviceProbe:
 @pytest.fixture
 def runtime_app():
     settings = get_settings().model_copy(
-        update={"runtime_queue_timeout_s": 0.3, "runtime_min_residency_s": 60}
+        # mode autoload (lazy load saat request); mode manual default: test_manual_start.py
+        update={
+            "runtime_queue_timeout_s": 0.3,
+            "runtime_min_residency_s": 60,
+            "runtime_autoload": True,
+        }
     )
     catalog = RuntimeCatalog(session_factory=None)  # type: ignore[arg-type]
     catalog.set(dict(SPECS))
@@ -79,7 +84,7 @@ def _client(app) -> httpx2.AsyncClient:
 
 
 async def test_health_ready_warming_up_progress_then_ready():  # TASK-18 AC1b
-    settings = get_settings()
+    settings = get_settings().model_copy(update={"runtime_autoload": True})
     catalog = RuntimeCatalog(session_factory=None)  # type: ignore[arg-type]
     pinned = spec("local/pin", 500, device="npu", pinned=True)
     catalog.set({"pin": pinned, "chat-fast": SPECS["chat-fast"]})

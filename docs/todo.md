@@ -4,10 +4,9 @@ Daftar prioritas dan status rilis ada di [TASKS](TASKS.md). Lihat [katalog](mode
 
 ## Perlu tindakan pemilik proyek
 
-- **Isi minimal satu API key** di `.env` (OpenAI/Anthropic/Gemini, atau provider custom seperti
-  DeepSeek/Groq lewat `POST /admin/providers`, lihat `docs/model-catalog.md`). Tanpa key, profil
-  `remote-only` tidak punya model yang bisa melayani request. Isi harga per 1 juta token lewat
-  Admin API (seed = 0).
+- ~~**Isi minimal satu API key** di `.env`~~ — selesai: `OPENAI_API_KEY` dan `OPENROUTER_API_KEY`
+  terisi; harga model remote ada di seed. Provider baru bisa ditambah lewat preset
+  (`manage.py add-provider`, lihat `docs/model-catalog.md`).
 - **RAM**: model lokal 7B butuh RAM bebas ±6 GB setelah warmup (`docs/perf-report.md`). Setelah
   upgrade RAM: `manage.py apply-profile full` → `start-all.bat` → `test-hardware.bat`.
 

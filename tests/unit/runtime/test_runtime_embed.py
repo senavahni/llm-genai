@@ -62,7 +62,9 @@ def specs(tmp_path, monkeypatch):
 
 
 def _app(specs, allowed=()):
-    settings: Settings = get_settings().model_copy(update={"runtime_queue_timeout_s": 5})
+    settings: Settings = get_settings().model_copy(
+        update={"runtime_queue_timeout_s": 5, "runtime_autoload": True}
+    )
     catalog = RuntimeCatalog(session_factory=None, allowed=allowed)  # type: ignore[arg-type]
     catalog.set(dict(specs))
     app = create_runtime_app(settings, with_lifespan=False)

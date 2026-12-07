@@ -17,6 +17,7 @@ from app.utils.errors import (
     GatewayError,
     ModelNotAllowed,
     ModelNotFound,
+    ModelNotStarted,
     ServiceUnavailable,
     UpstreamError,
     UpstreamTimeout,
@@ -239,7 +240,8 @@ class Router:
     def _failed(self, ctx: RequestCtx, model: ModelConfig, started: float, exc: Any) -> None:
         error = _as_gateway_error(exc, model)
         ctx.record(model, "error", started, error=error)
-        if error.retryable:
+        # model lokal yang belum dinyalakan bukan kerusakan: fallback tanpa membuka breaker
+        if error.retryable and not isinstance(error, ModelNotStarted):
             self.breaker.record_error(model.alias)
         log.warning(
             "attempt_failed",

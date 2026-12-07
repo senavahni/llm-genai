@@ -2,6 +2,7 @@ import shutil
 
 import pytest
 
+from app.services.model_inspect import QWEN3_RERANK
 from runtime.core.artifacts import sha256_artifact
 from scripts._seedfile import SEED_FILE, load_seed, local_models, patch_model_value
 from scripts.measure_models import pipeline_properties, round_vram, validate_budget
@@ -102,6 +103,12 @@ def test_embed_local_route_has_single_local_candidate():
     model = next(m for m in data["models"] if m["alias"] == "local/qwen3-embedding-0.6b")
     assert model["device"] == "gpu" and model["config"]["device"] == "GPU"
     assert model["embedding_dimensions"] == 1024 and model["model_type"] == "embedding"
+
+
+def test_seed_reranker_prompt_matches_inspector():
+    # prompt yes/no Qwen3-Reranker di seed harus sama persis dengan yang dipasang register lokal
+    model = next(m for m in load_seed()["models"] if m["alias"] == "local/qwen3-reranker-0.6b")
+    assert {k: model["config"][k] for k in QWEN3_RERANK} == QWEN3_RERANK
 
 
 def test_set_env_value_replaces_only_target_line(tmp_path):

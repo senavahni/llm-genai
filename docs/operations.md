@@ -13,6 +13,14 @@ scripts\stop-all.bat [--keep-db]
 Status cepat: `curl http://127.0.0.1:8000/health/ready` (dari localhost menampilkan detail
 provider, runtime, device, RAM sistem). Status runtime rinci: `GET /admin/runtime/status`.
 
+**Model lokal dinyalakan manual.** Dengan `RUNTIME_AUTOLOAD=false` (default), runtime start tanpa
+compile dan semua model lokal mati. Nyalakan model yang dibutuhkan di Konsol → **Model lokal**
+(atau `POST /admin/runtime/models/{alias}/load`), matikan dengan tombol Matikan (`.../unload`).
+Request ke model yang mati mendapat `503 model_not_started`; route otomatis memakai kandidat
+berikutnya, tanpa membuka circuit breaker. Restart mematikan semua model. Untuk perilaku lama
+(warmup model pinned saat start dan load saat request), set `RUNTIME_AUTOLOAD=true`. Hardware
+test `tests\hardware\test_gateway_e2e.py` membutuhkan mode ini.
+
 Untuk profil `remote-embed-gpu`, gunakan `scripts\start-all.bat` agar runtime ikut berjalan.
 Jika `embed-local` degraded, cek `/health/ready`, status runtime, log runtime dan whitelist
 `RUNTIME_ALLOWED_MODELS`. Periksa ketersediaan GPU serta artefak melalui panduan hardware.
@@ -50,6 +58,7 @@ Key API, `Authorization`, dan token runtime selalu diredaksi di log (`lgw_xxxxxx
 | `DLL load failed` / `ImportError` OpenVINO, numpy | jalankan lewat `scripts\*.bat` / `conda-run.bat` (PATH `Library\bin` conda diatur `env.bat`), jangan `python` langsung |
 | Port terpakai (`[Errno 10048]`) | `netstat -ano \| findstr :8000` → PID → tutup proses itu (`taskkill /PID <pid>` untuk proses milik sendiri) |
 | `start-all.bat` berhenti di langkah runtime | lihat `logs\runtime.log` (`warmup_failed`), `logs\runtime-error.log`; `/health/ready` runtime menampilkan `warmup_errors` |
+| `503 model_not_started` / route selalu memakai model remote | model lokal belum dinyalakan (mode manual): Konsol → Model lokal → Nyalakan |
 | Model lokal lambat | cek header `X-Gateway-Device` (harus gpu/npu); `GET /admin/runtime/swap-stats` (swap berlebihan → satu model 7B per alur agent, route `prefer_loaded`); `requests.load_ms/queue_ms` di `docs\database.md` |
 | Load model GPU gagal: `[GPU] ProgramBuilder build failed`, `CL_INVALID_EVENT`, `CL_OUT_OF_RESOURCES` | **RAM sistem habis** (iGPU memakai RAM). Cek `/health/ready` → `runtime.system_ram.low`, log `low_system_ram`. Tutup aplikasi berat; bila model GPU masih gagal setelah RAM cukup, restart runtime (`runtime_ctl.py shutdown` lalu `start-all.bat`). Detail: `docs\perf-report.md` → RAM sistem |
 | NPU / GPU tidak muncul di `available_devices` | driver NPU/GPU Intel belum terpasang/terlalu lama (`scripts\probe_devices.py` → `logs\device_probe.json`) |

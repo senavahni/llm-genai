@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     allow_cpu_fallback: bool = False
     runtime_queue_timeout_s: int = 30
     runtime_min_residency_s: int = 60
+    # false (default): start runtime tanpa compile/warmup; model lokal dinyalakan manual
+    # (Konsol "Model lokal" / POST /admin/runtime/models/{alias}/load). Request ke model yang
+    # belum menyala → 503 model_not_started dan route fallback ke kandidat berikutnya.
+    runtime_autoload: bool = False
     local_first_token_timeout_s: int = 120
     # whitelist runtime (alias gateway atau upstream_name), diisi `manage.py apply-profile`.
     # Kosong = tanpa pembatasan (profil lama). Model di luar daftar tidak pernah di-load/compile.

@@ -3,7 +3,12 @@ reranker berbasis decoder (mis. Qwen3-Reranker) di GPU/NPU saja.
 
 Pipeline mengembalikan `top_n` pasangan (indeks, skor) per panggilan; backend menjalankan
 dokumen per batch `max_batch` dengan `top_n = max_batch` sehingga SEMUA dokumen mendapat skor,
-lalu menggabung, mengurutkan dan memotong ke `top_n` request."""
+lalu menggabung, mengurutkan dan memotong ke `top_n` request.
+
+Pipeline mengirim pasangan (query, dokumen) mentah ke model dan TIDAK memakai
+`chat_template.jinja`. Reranker decoder (Qwen3-Reranker) butuh prompt yes/no, jadi backend
+merakitnya dari `config.query_template` ({query}) dan `config.document_template` ({document});
+tanpa keduanya input dikirim apa adanya (benar untuk cross-encoder)."""
 
 import gc
 import time
@@ -35,6 +40,8 @@ class OVRerankBackend(LocalBackend):
         cfg = spec.config
         self.max_batch = max(1, int(cfg.get("max_batch") or DEFAULT_MAX_BATCH))
         self.max_input_tokens = int(cfg.get("max_input_tokens") or DEFAULT_MAX_INPUT_TOKENS)
+        self.query_template = str(cfg.get("query_template") or "{query}")
+        self.document_template = str(cfg.get("document_template") or "{document}")
         self._pipe: Any = None
         self._tokenizer: Any = None
         self._device: str | None = None
@@ -105,7 +112,10 @@ class OVRerankBackend(LocalBackend):
         return int(self._tokenizer.encode(text).input_ids.data.shape[-1])
 
     def _rerank_sync(self, req: dict[str, Any]) -> dict[str, Any]:
-        query, docs, top_n = self._validate(req)
+        raw_query, raw_docs, top_n = self._validate(req)
+        # replace (bukan format) agar kurung kurawal di teks pengguna tidak ditafsirkan
+        query = self.query_template.replace("{query}", raw_query)
+        docs = [self.document_template.replace("{document}", d) for d in raw_docs]
         q_tokens = self._count(query)
         pair_tokens = [q_tokens + self._count(d) for d in docs]
         too_long = [i for i, n in enumerate(pair_tokens) if n > self.max_input_tokens]

@@ -72,13 +72,16 @@ waktu ke waktu: cek dokumentasi resmi provider, lalu perbarui lewat Admin API (t
 | `smart` | claude-sonnet → gpt-heavy → qwen2.5-7b | task berat / agent; lokal hanya cadangan terakhir |
 | `local` | qwen2.5-7b → qwen2.5-coder-7b | data yang tidak boleh keluar mesin |
 | `code` | qwen2.5-coder-7b → claude-sonnet → qwen2.5-7b | chat/agent kode |
+| `creative` | claude-sonnet → gpt-heavy | konten kreatif; tanpa `ANTHROPIC_API_KEY` langsung gpt-5 |
+| `extract` | openai/gpt-light | ekstraksi terstruktur / JSON mode (gpt-5-mini) |
 | `autocomplete` | qwen2.5-coder-1.5b | FIM editor (latensi rendah, NPU) |
 | `vision` | qwen2-vl-2b → gpt-light | gambar → teks |
 | `image` | sd-1.5 | text→image, image→image |
 | `embed-default` | openai/text-embedding-3-small | embeddings 1536 dim |
 | `embed-local` | local/qwen3-embedding-0.6b | embeddings 1024 dim di GPU; kandidat tunggal, **tanpa fallback** ke model berdimensi lain |
 
-Fallback terjadi sebelum token pertama (error upstream, timeout, `model_busy`, provider nonaktif).
+Fallback terjadi sebelum token pertama (error upstream, timeout, `model_busy`, provider nonaktif,
+atau model lokal yang belum dinyalakan: `model_not_started`).
 Kandidat yang tidak punya kapabilitas yang diminta (tools, vision, JSON, FIM) dilewati.
 
 ## Memilih model untuk project

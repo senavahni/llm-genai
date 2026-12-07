@@ -68,6 +68,32 @@ Budget GPU 5.300 MB → `vram_mb: 1800` (b8 × 2.048 token ≈ 1.500 MB + margin
    layak dipertimbangkan di LGW-V1-04/05.
 3. Compile pertama INT8 ±7 s, dari cache ±1,4 s → warmup model pinned saat start cepat.
 
+## Kesetaraan rerank lokal — Qwen3-Reranker-0.6B (7 Desember 2026)
+
+`scripts/spike_rerank.py`: 6 query ID/EN × 6 dokumen (relevan, setengah relevan, pengecoh).
+Referensi = transformers FP32 dengan prompt yes/no model card, skor = softmax([no, yes])[yes].
+Kandidat = jalur produksi (`OVRerankBackend` + config seed) di GPU. Syarat lulus: dokumen teratas
+kandidat berselisih ≤ 0,05 dari teratas referensi di semua query, dan label relevan (skor ≥ 0,5)
+sama untuk ≥ 90% pasangan.
+
+**Temuan utama: `TextRerankPipeline` tidak memakai `chat_template.jinja`.** Pipeline mengirim
+pasangan query + dokumen mentah ke model, sehingga prompt yes/no Qwen3-Reranker tidak pernah
+sampai ke model dan skornya hampir acak (sama untuk IR CausalLM maupun varian seq-cls, GPU maupun
+CPU). Perbaikannya, backend merakit prompt dari `config.query_template`/`document_template`
+(dipasang otomatis oleh `add-local` untuk arsitektur Qwen3 dan ada di seed). Cross-encoder
+(`*ForSequenceClassification` non-Qwen3) tetap tanpa template.
+
+| Varian (GPU, jalur produksi) | Top-1 | Label ≥ 0,5 | Spearman rata-rata | Selisih rata-rata / maks |
+|---|---|---|---|---|
+| INT4, sebelum perbaikan (tanpa prompt) | 50% | – | 0,48 | 0,395 / 0,836 |
+| **INT4 (artefak seed), setelah perbaikan** | **100%** | **94%** | **0,92** | **0,067 / 0,617** |
+| INT8 (`--weight-format int8`), setelah perbaikan | 100% | 100% | 1,00 | 0,005 / 0,097 |
+
+INT4 lulus, tetapi terlalu rendah memberi skor dokumen setengah relevan (mis. 0,90 → 0,31) dan
+urutan di antara dokumen yang tidak relevan acak. INT8 praktis identik dengan FP32. Bila skor
+dipakai sebagai ambang (bukan hanya urutan), konversi ulang ke INT8 (`add-local
+Qwen/Qwen3-Reranker-0.6B --convert --weight-format int8`, IR ±1,5× INT4).
+
 ## Hasil probe (`scripts\probe_devices.py`, detail: `logs\device_probe.json`)
 
 | Komponen | Hasil |
@@ -189,6 +215,7 @@ scripts\conda-run.bat python scripts\probe_devices.py
 scripts\conda-run.bat python scripts\download_models.py --write-yaml     :: Qwen2.5 7B (IR siap pakai)
 scripts\conda-run.bat python scripts\convert_openvino.py --write-yaml    :: SD INT8, Qwen2-VL, Coder-1.5B NPU, Qwen3-Embedding
 scripts\conda-run.bat python scripts\spike_embed.py                      :: kesetaraan embedding (LGW-V1-01)
+scripts\conda-run.bat python scripts\spike_rerank.py                     :: kesetaraan rerank (butuh hf_src)
 scripts\conda-run.bat python scripts\test_sd.py                          :: 2× (cek cache)
 scripts\conda-run.bat python scripts\smoke_local.py                      :: juga menghangatkan cache
 scripts\conda-run.bat python scripts\measure_models.py --update-yaml     :: setelah cache hangat

@@ -60,7 +60,9 @@ def app(tmp_path, monkeypatch):
     )
     catalog = RuntimeCatalog(session_factory=None)  # type: ignore[arg-type]
     catalog.set({"qwen3-reranker-0.6b": rerank, "qwen2.5-7b": spec("local/qwen2.5-7b", 100)})
-    settings: Settings = get_settings().model_copy(update={"runtime_queue_timeout_s": 5})
+    settings: Settings = get_settings().model_copy(
+        update={"runtime_queue_timeout_s": 5, "runtime_autoload": True}
+    )
     runtime = create_runtime_app(settings, with_lifespan=False)
     probe = DeviceProbe(gpu=DeviceInfo(available=True), npu=DeviceInfo(available=True))
 

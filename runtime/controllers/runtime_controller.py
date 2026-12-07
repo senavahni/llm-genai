@@ -85,7 +85,7 @@ async def health_ready(request: Request) -> JSONResponse:
     pinned = state.pinned_status()
     body = {
         "ready": state.ready,
-        "status": "ok" if state.ready else "warming_up",
+        "status": ("ok" if state.ready else "warming_up") if state.autoload else "manual",
         # progres warmup/compile NPU pertama, mis. "loaded 1/2"
         "progress": f"loaded {sum(pinned.values())}/{len(pinned)}",
         "devices": {

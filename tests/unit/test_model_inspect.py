@@ -188,6 +188,25 @@ def test_safetensors_needs_conversion(tmp_path):
     assert info.needs_conversion is True
     assert info.model_type == "rerank"
     assert info.convert_task
+    # Qwen3-Reranker: prompt yes/no dirakit backend (pipeline tidak memakai chat template)
+    assert "{query}" in info.config["query_template"]
+    assert info.config["query_template"].endswith("<Document>:")
+    assert info.config["document_template"].startswith(" {document}<|im_end|>")
+
+
+def test_cross_encoder_reranker_has_no_prompt_template(tmp_path):
+    path = _write(
+        tmp_path / "bge-reranker-base",
+        {
+            "model.safetensors": b"\0",
+            "config.json": {"architectures": ["XLMRobertaForSequenceClassification"]},
+        },
+    )
+
+    info = inspect_artifact(path)
+
+    assert info.model_type == "rerank"
+    assert "query_template" not in info.config
 
 
 def _gguf(path: Path, kv: dict[str, object]) -> Path:
