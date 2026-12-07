@@ -73,8 +73,8 @@ Status dan prioritas ada di [TASKS](../TASKS.md). Batas repo mengikuti [ADR-019]
 ## Tindak lanjut
 - ~~Uji kesetaraan skor Qwen3-Reranker (OpenVINO GenAI vs referensi HF).~~ Selesai 7 Des 2026:
   `TextRerankPipeline` mengabaikan `chat_template.jinja`, jadi skor sebelumnya hampir acak. Backend
-  kini merakit prompt (`query_template`/`document_template`), dan INT4 lulus. INT8 lebih akurat
-  (detail: [hardware.md](../hardware.md#kesetaraan-rerank-lokal--qwen3-reranker-06b-7-desember-2026)).
+  kini merakit prompt (`query_template`/`document_template`). Seed beralih ke INT8 karena praktis
+  identik dengan FP32 (detail: [hardware.md](../hardware.md#kesetaraan-rerank-lokal--qwen3-reranker-06b-7-desember-2026)).
 - DB dev yang sudah memuat `local/qwen3-reranker-0.6b` perlu `manage.py seed --update-local`
   (atau edit config model di konsol) agar template prompt reranker terpasang.
 - Format tool `xml_function` (LFM) belum didukung, jadi model seperti itu terdaftar tanpa tools.

@@ -86,13 +86,16 @@ CPU). Perbaikannya, backend merakit prompt dari `config.query_template`/`documen
 | Varian (GPU, jalur produksi) | Top-1 | Label ≥ 0,5 | Spearman rata-rata | Selisih rata-rata / maks |
 |---|---|---|---|---|
 | INT4, sebelum perbaikan (tanpa prompt) | 50% | – | 0,48 | 0,395 / 0,836 |
-| **INT4 (artefak seed), setelah perbaikan** | **100%** | **94%** | **0,92** | **0,067 / 0,617** |
-| INT8 (`--weight-format int8`), setelah perbaikan | 100% | 100% | 1,00 | 0,005 / 0,097 |
+| INT4, setelah perbaikan | 100% | 94% | 0,92 | 0,067 / 0,617 |
+| **INT8 (artefak seed), setelah perbaikan** | **100%** | **100%** | **1,00** | **0,004 / 0,097** |
 
 INT4 lulus, tetapi terlalu rendah memberi skor dokumen setengah relevan (mis. 0,90 → 0,31) dan
-urutan di antara dokumen yang tidak relevan acak. INT8 praktis identik dengan FP32. Bila skor
-dipakai sebagai ambang (bukan hanya urutan), konversi ulang ke INT8 (`add-local
-Qwen/Qwen3-Reranker-0.6B --convert --weight-format int8`, IR ±1,5× INT4).
+urutan di antara dokumen yang tidak relevan acak. INT8 praktis identik dengan FP32, jadi **seed
+memakai INT8** (`local_models/openvino/qwen3-reranker-0.6b-int8`, bobot 597 MB, sha256
+`bf6a1239…ffc535`, `vram_mb: 1400` estimasi; ukur dengan `measure_models.py`). Buat ulang dengan
+`add-local Qwen/Qwen3-Reranker-0.6B --convert --weight-format int8`. Repo resmi memuat
+`modules.json` (CrossEncoder sentence-transformers); inspector kini mengenalinya sebagai reranker,
+bukan embedding.
 
 ## Hasil probe (`scripts\probe_devices.py`, detail: `logs\device_probe.json`)
 

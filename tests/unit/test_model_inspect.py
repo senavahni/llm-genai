@@ -194,6 +194,25 @@ def test_safetensors_needs_conversion(tmp_path):
     assert info.config["document_template"].startswith(" {document}<|im_end|>")
 
 
+def test_sentence_transformers_cross_encoder_is_reranker_not_embedding(tmp_path):
+    # repo resmi Qwen/Qwen3-Reranker-0.6B memuat modules.json (CrossEncoder sentence-transformers)
+    path = _write(
+        tmp_path / "some-ranker",
+        {
+            "model.safetensors": b"\0",
+            "config.json": {"architectures": ["Qwen3ForCausalLM"]},
+            "modules.json": [{"idx": 0, "path": "", "type": "x.Transformer"}],
+            "config_sentence_transformers.json": {"model_type": "CrossEncoder"},
+        },
+    )
+
+    info = inspect_artifact(path)
+
+    assert info.model_type == "rerank"
+    assert info.convert_task == "text-generation"
+    assert "query_template" in info.config
+
+
 def test_cross_encoder_reranker_has_no_prompt_template(tmp_path):
     path = _write(
         tmp_path / "bge-reranker-base",

@@ -255,7 +255,9 @@ def _kind(s: _Signals) -> str:
     if tagged:
         return tagged
     if "modules.json" in s.names:
-        return "embed"
+        # sentence-transformers: CrossEncoder (mis. repo resmi Qwen3-Reranker) = reranker
+        st_cfg = _json(s.folder / "config_sentence_transformers.json")
+        return "rerank" if st_cfg.get("model_type") == "CrossEncoder" else "embed"
     if "rerank" in s.hints:
         return "rerank"
     if "embed" in s.hints:

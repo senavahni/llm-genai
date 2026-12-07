@@ -55,6 +55,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
   compile/warmup, request ke model yang mati → `503 model_not_started` dan route jatuh ke kandidat
   berikutnya tanpa membuka circuit breaker. Restart mematikan semua model. Perilaku lama:
   `RUNTIME_AUTOLOAD=true` (dibutuhkan hardware test e2e). `/health/ready` runtime: `status: manual`.
+- `local/qwen3-reranker-0.6b` memakai IR **INT8** (`qwen3-reranker-0.6b-int8`, `vram_mb: 1400`),
+  bukan INT4: skor praktis identik FP32 (selisih rata-rata 0,004 vs 0,067).
 - Konsol tidak lagi meng-hardcode project `marketing-mcp`; checklist mulai dihitung per project
   aktif (MIG-01).
 - Env var provider yang di-set eksplisit (termasuk kosong) kini menang atas `.env`.
@@ -74,6 +76,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
   `chat_template.jinja`, jadi prompt yes/no tidak pernah sampai ke model. Backend kini merakit
   prompt dari `config.query_template`/`document_template` (seed + `add-local` untuk Qwen3). DB
   lama: `manage.py seed --update-local`.
+- Inspector mendeteksi repo HF resmi Qwen3-Reranker (`modules.json` CrossEncoder
+  sentence-transformers) sebagai embedding, sehingga `add-local --convert` mengekspor
+  `feature-extraction`. Kini dikenali sebagai reranker.
 
 ## [0.1.0] — 2026-10-28
 

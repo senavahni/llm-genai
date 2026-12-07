@@ -168,13 +168,15 @@ models:
                document: ""},
              cache_dir: local_models/ov_cache}
 
-  # Rerank lokal (MIG-02): Qwen3-Reranker-0.6B INT4 lewat TextRerankPipeline. Pipeline TIDAK
+  # Rerank lokal (MIG-02): Qwen3-Reranker-0.6B INT8 lewat TextRerankPipeline (INT8 dipilih: skor
+  # praktis identik FP32, INT4 terlalu rendah menilai dokumen setengah relevan). Pipeline TIDAK
   # memakai chat_template.jinja: prompt yes/no dirakit backend dari query_template/document_template
   # (= QWEN3_RERANK di app/services/model_inspect.py; kesetaraan: scripts/spike_rerank.py).
   # Nonaktif secara default; aktifkan lewat profil lalu
   # panggil alias model langsung. Sengaja TANPA route seed: target route ke model lokal nonaktif
   # dibersihkan `seed --update-local`; buat route lewat Admin API setelah model aktif.
-  # vram_mb = estimasi ukuran bobot (manage.py add-local); ukur dengan measure_models.py.
+  # vram_mb = estimasi (bobot 664 MB × rasio INT4 lama 900/431); ukur dengan measure_models.py.
+  # Buat ulang IR: manage.py add-local Qwen/Qwen3-Reranker-0.6B --convert --weight-format int8
   - alias: local/qwen3-reranker-0.6b
     provider: openvino
     upstream_name: qwen3-reranker-0.6b
@@ -184,9 +186,9 @@ models:
     runtime_backend: openvino_rerank
     hf_repo: Qwen/Qwen3-Reranker-0.6B
     convert: true
-    artifact_path: local_models/openvino/Qwen3-Reranker-0.6B-int4
-    vram_mb: 900
-    artifact_sha256: 7f0ecd12d0e84517c2937daeaee20488e23c6c3dd835940fd9a8a4a1ee8a2cf6
+    artifact_path: local_models/openvino/qwen3-reranker-0.6b-int8
+    vram_mb: 1400
+    artifact_sha256: bf6a12392da7148d627bf9e873909a6ca9052c7fcb06ae4fff8b30c543ffc535
     is_pinned: false
     is_enabled: false
     license: apache-2.0
